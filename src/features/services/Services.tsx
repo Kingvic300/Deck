@@ -1,0 +1,252 @@
+import { useMemo, useState } from "react";
+import { Play, RotateCw, Search, Square, X } from "lucide-react";
+import { api, errorMessage } from "../../services/api";
+import { usePoll } from "../../hooks/usePoll";
+import { Button, cx, Empty, Notice, PageHeader } from "../../components/ui";
+import { Tabs } from "../../components/Tabs";
+import { Select } from "../../components/Select";
+import { fmtDate } from "../../utils/format";
+import type { Service } from "../../types/system";
+
+type Tab = "services" | "timers" | "boot";
+
+export default function Services() {
+  const [tab, setTab] = useState<Tab>("services");
+  return (
+    <div>
+      <PageHeader title="Services" subtitle="systemd units on this machine. Changing system services asks for your password." />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "services", label: "Services" }, { id: "timers", label: "Timers" }, { id: "boot", label: "Boot time" }]} />
+      {tab === "services" && <ServiceList />}
+      {tab === "timers" && <Timers />}
+      {tab === "boot" && <BootTab />}
+    </div>
+  );
+}
+
+const stateTone = (s: Service) => (s.active === "failed" ? "text-bad" : s.active === "active" ? "text-ok" : "text-fg-3");
+
+function ServiceList() {
+  const [user, setUser] = useState(false);
+  const { data, error, loading, refresh } = usePoll(() => api.services(user), { interval: null, deps: [user] });
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "running" | "failed" | "enabled" | "disabled">("all");
+  const [sel, setSel] = useState<Service | null>(null);
+  const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const list = useMemo(
+    () =>
+      (data ?? []).filter((s) => {
+        if (q && !s.unit.toLowerCase().includes(q.toLowerCase()) && !s.description.toLowerCase().includes(q.toLowerCase())) return false;
+        if (filter === "running") return s.sub === "running";
+        if (filter === "failed") return s.active === "failed";
+        if (filter === "enabled") return s.enabled === "enabled";
+        if (filter === "disabled") return s.enabled === "disabled";
+        return true;
+      }),
+    [data, q, filter],
+  );
+  const failed = (data ?? []).filter((s) => s.active === "failed").length;
+
+  const act = (s: Service, verb: "start" | "stop" | "restart" | "enable" | "disable") => {
+    setBusy(true);
+    api
+      .serviceAction(s.unit, verb, s.user)
+      .then(() => {
+        setMsg({ tone: "info", text: `${verb[0].toUpperCase()}${verb.slice(1)}: ${s.unit} done.` });
+        refresh();
+      })
+      .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }))
+      .finally(() => setBusy(false));
+  };
+
+  return (
+    <div className="flex gap-4">
+      <div className="min-w-0 flex-1">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Select label="Service scope" value={user ? "user" : "system"} onChange={(v) => { setUser(v === "user"); setSel(null); }} options={[{ value: "system", label: "System services" }, { value: "user", label: "Your user services" }]} />
+          <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+            <Search className="size-3.5 text-fg-3" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter services" className="w-full bg-transparent focus-visible:outline-none" />
+          </label>
+          <Select
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All" },
+              { value: "running", label: "Running" },
+              { value: "failed", label: `Failed (${failed})` },
+              { value: "enabled", label: "Start at boot" },
+              { value: "disabled", label: "Disabled" },
+            ]}
+          />
+          <span className="text-fg-3">{loading ? "Loading…" : `${list.length} services`}</span>
+        </div>
+        {failed > 0 && filter !== "failed" && (
+          <div className="mb-3">
+            <Notice tone="warn">
+              {failed} service{failed > 1 ? "s have" : " has"} failed.{" "}
+              <button type="button" className="text-accent hover:underline" onClick={() => setFilter("failed")}>
+                Show failed
+              </button>
+            </Notice>
+          </div>
+        )}
+        {msg && (
+          <div className="mb-3">
+            <Notice tone={msg.tone}>{msg.text}</Notice>
+          </div>
+        )}
+        {error && <Notice tone="warn">{error}</Notice>}
+        <table className="w-full">
+          <tbody>
+            {list.map((s) => (
+              <tr key={s.unit} onClick={() => setSel(s)} className={cx("cursor-default border-t border-line-soft", sel?.unit === s.unit ? "bg-accent/14" : "hover:bg-hover")}>
+                <td className="py-1.5 pl-2 font-mono text-meta">{s.unit.replace(/\.service$/, "")}</td>
+                <td className="max-w-0 truncate px-3 text-fg-2">{s.description}</td>
+                <td className={cx("w-36 text-meta", stateTone(s))}>
+                  {s.active}
+                  {s.sub !== s.active && s.sub !== "dead" ? ` (${s.sub})` : ""}
+                </td>
+                <td className="w-24 pr-2 text-meta text-fg-3">{s.enabled ?? "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {sel && <ServicePanel s={(data ?? []).find((x) => x.unit === sel.unit) ?? sel} busy={busy} onAct={act} onClose={() => setSel(null)} />}
+    </div>
+  );
+}
+
+function ServicePanel({ s, busy, onAct, onClose }: { s: Service; busy: boolean; onAct: (s: Service, v: "start" | "stop" | "restart" | "enable" | "disable") => void; onClose: () => void }) {
+  const { data } = usePoll(() => api.serviceDetails(s.unit, s.user), { interval: 10000, deps: [s.unit, s.user, s.active] });
+  const running = s.active === "active";
+  const canToggle = s.enabled === "enabled" || s.enabled === "disabled";
+  return (
+    <aside className="sticky top-0 flex max-h-[calc(100vh-8rem)] w-[30rem] shrink-0 flex-col self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
+      <div className="mb-3 flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate font-mono text-title font-semibold">{s.unit}</h2>
+          <p className="text-meta text-fg-2">{s.description}</p>
+        </div>
+        <button type="button" aria-label="Close" onClick={onClose} className="text-fg-3 hover:text-fg">
+          <X className="size-4" />
+        </button>
+      </div>
+      <div className="mb-4 flex flex-wrap gap-2">
+        {running ? (
+          <>
+            <Button disabled={busy} onClick={() => onAct(s, "stop")}>
+              <Square /> Stop
+            </Button>
+            <Button disabled={busy} onClick={() => onAct(s, "restart")}>
+              <RotateCw /> Restart
+            </Button>
+          </>
+        ) : (
+          <Button disabled={busy} onClick={() => onAct(s, "start")}>
+            <Play /> Start
+          </Button>
+        )}
+        {canToggle && (
+          <Button disabled={busy} onClick={() => onAct(s, s.enabled === "enabled" ? "disable" : "enable")}>
+            {s.enabled === "enabled" ? "Don’t start at boot" : "Start at boot"}
+          </Button>
+        )}
+      </div>
+      {!canToggle && s.enabled && <p className="mb-3 text-meta text-fg-3">This unit is {s.enabled}: it starts only when another unit needs it, so it cannot be enabled or disabled directly.</p>}
+      {data ? (
+        <div className="space-y-4 text-meta">
+          <dl className="space-y-1">
+            {data.properties.map(([k, v]) => (
+              <div key={k} className="flex gap-3">
+                <dt className="w-36 shrink-0 text-fg-3">{k}</dt>
+                <dd className="selectable min-w-0 font-mono break-all">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          <div>
+            <div className="mb-1 text-fg-3">Requires ({data.requires.length})</div>
+            <div className="selectable font-mono text-fg-2">{data.requires.slice(0, 30).join(", ") || "Nothing"}</div>
+          </div>
+          <div>
+            <div className="mb-1 text-fg-3">Needed by ({data.requiredBy.length})</div>
+            <div className="selectable font-mono text-fg-2">{data.requiredBy.slice(0, 30).join(", ") || "Nothing"}</div>
+          </div>
+          <div>
+            <div className="mb-1 text-fg-3">Recent log</div>
+            <pre className="selectable max-h-80 overflow-auto rounded border border-line bg-raised p-2 font-mono whitespace-pre-wrap text-fg-2">{data.logs.trim() || "No log entries (you may need to be in the adm or systemd-journal group)."}</pre>
+          </div>
+        </div>
+      ) : (
+        <Empty>Loading details…</Empty>
+      )}
+    </aside>
+  );
+}
+
+function Timers() {
+  const { data, error } = usePoll(() => api.timers(false), { interval: 30000 });
+  if (error) return <Notice tone="warn">{error}</Notice>;
+  if (!data) return <Empty>Loading timers…</Empty>;
+  return (
+    <table className="num w-full">
+      <thead className="text-meta text-fg-3">
+        <tr>
+          <th className="pb-1 text-left font-normal">Timer</th>
+          <th className="text-left font-normal">Runs</th>
+          <th className="text-left font-normal">Next</th>
+          <th className="text-left font-normal">Last</th>
+        </tr>
+      </thead>
+      <tbody>
+        {data.map((t) => (
+          <tr key={t.unit} className="border-t border-line-soft">
+            <td className="py-1.5 font-mono text-meta">{t.unit}</td>
+            <td className="font-mono text-meta text-fg-2">{t.activates}</td>
+            <td className="text-fg-2">{t.next ? fmtDate(t.next) : "—"}</td>
+            <td className="text-fg-3">{t.last ? fmtDate(t.last) : "Never"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function BootTab() {
+  const { data, error, loading } = usePoll(api.boot, { interval: null });
+  if (error) return <Notice tone="warn">{error}</Notice>;
+  if (loading || !data) return <Empty>Analyzing the last boot (systemd-analyze)…</Empty>;
+  const max = Math.max(1, ...data.blame.map(([, s]) => s));
+  const slow = data.blame.filter(([, s]) => s >= 5);
+  return (
+    <div className="max-w-4xl space-y-4">
+      <pre className="selectable rounded-md border border-line bg-surface p-3 font-mono text-meta whitespace-pre-wrap">{data.summary}</pre>
+      <p className="text-fg-2">
+        Default target: <span className="font-mono">{data.defaultTarget}</span>
+      </p>
+      {slow.length > 0 && (
+        <Notice>
+          {slow.map(([u]) => u).join(", ")} took 5 s or more. If you don’t need {slow.length > 1 ? "them" : "it"} at boot, you can disable {slow.length > 1 ? "them" : "it"} in Services.
+          {slow.some(([u]) => u.includes("wait-online")) && " NetworkManager-wait-online only matters for services that need the network before login; many desktops can disable it."}
+        </Notice>
+      )}
+      <div>
+        <h2 className="mb-2 font-semibold">Slowest units during the last boot</h2>
+        <ul className="space-y-1">
+          {data.blame.map(([unit, secs]) => (
+            <li key={unit} className="grid grid-cols-[18rem_1fr_5rem] items-center gap-3">
+              <span className="truncate font-mono text-meta">{unit}</span>
+              <span className="h-1.5 rounded-full bg-line">
+                <span className={cx("block h-full rounded-full", secs >= 5 ? "bg-warn" : "bg-fg-3")} style={{ width: `${(secs / max) * 100}%` }} />
+              </span>
+              <span className="num text-right text-meta">{secs.toFixed(2)} s</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}

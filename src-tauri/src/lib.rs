@@ -1,0 +1,192 @@
+mod cleanup;
+mod commands;
+mod database;
+mod environment;
+mod error;
+mod exec;
+mod filesystem;
+mod hardware;
+mod monitoring;
+mod network;
+mod packages;
+mod power;
+mod processes;
+mod services;
+mod sockets;
+mod storage;
+mod sysfs;
+
+use tauri::Manager;
+
+use database::Db;
+use monitoring::Monitor;
+
+const DEFAULT_INTERVAL_MS: u64 = 2000;
+
+fn show_main(app: &tauri::AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+pub fn run() {
+    tauri::Builder::default()
+        // A second launch focuses the running window instead of starting another copy.
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_dialog::init())
+        .setup(|app| {
+            let dir = app.path().app_data_dir()?;
+            let db = Db::open(&dir.join("deck.db"))?;
+            let interval = db.setting("monitorIntervalMs")?.and_then(|v| v.as_u64()).unwrap_or(DEFAULT_INTERVAL_MS);
+            let background = db.setting("backgroundMonitoring")?.and_then(|v| v.as_bool()).unwrap_or(false);
+            app.manage(db);
+
+            let monitor = Monitor::new(interval, background);
+            monitor.spawn(app.handle().clone());
+            app.manage(monitor);
+            app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
+
+            // Deck draws its own navigation; no native menu bar.
+            app.remove_menu()?;
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::get_environment,
+            commands::metrics_latest,
+            commands::metrics_history,
+            commands::settings_get,
+            commands::settings_set,
+            commands::operations_recent,
+            commands::fs_places,
+            commands::fs_list,
+            commands::fs_properties,
+            commands::fs_create_folder,
+            commands::fs_create_file,
+            commands::fs_rename,
+            commands::fs_transfer,
+            commands::fs_trash,
+            commands::fs_open,
+            commands::fs_checksum,
+            commands::fs_preview,
+            commands::fs_archive,
+            commands::fs_extract,
+            commands::fs_search,
+            commands::fs_dir_size,
+            commands::fs_cancel_scans,
+            commands::save_text,
+            processes::proc_list,
+            processes::proc_details,
+            processes::proc_signal,
+            processes::proc_renice,
+            processes::sockets_list,
+            storage::storage_drives,
+            storage::storage_smart,
+            storage::storage_udisks,
+            storage::storage_format,
+            storage::storage_benchmark,
+            storage::storage_analyze,
+            storage::storage_large_files,
+            storage::storage_duplicates,
+            storage::storage_empty_folders,
+            storage::storage_cancel,
+            storage::storage_remove_empty,
+            cleanup::cleanup_scan,
+            cleanup::cleanup_clean,
+            packages::pkg_apps,
+            packages::pkg_launch,
+            packages::pkg_icons,
+            packages::pkg_installed,
+            packages::pkg_search,
+            packages::pkg_details,
+            packages::pkg_install,
+            packages::pkg_remove,
+            packages::pkg_orphans,
+            packages::pkg_autoremove,
+            packages::pkg_history,
+            packages::pkg_repositories,
+            packages::updates_list,
+            packages::updates_refresh,
+            packages::updates_install,
+            services::svc_list,
+            services::svc_action,
+            services::svc_details,
+            services::svc_timers,
+            services::svc_boot,
+            services::startup_list,
+            services::startup_set,
+            services::startup_add,
+            services::startup_remove,
+            hardware::hw_collect,
+            hardware::hw_memory_modules,
+            power::power_info,
+            power::power_set_profile,
+            power::power_sleep,
+            power::power_set_screen,
+            power::power_battery_history,
+            network::net_overview,
+            network::net_connection,
+            network::net_wifi,
+            network::net_ping,
+            network::net_traceroute,
+            network::net_dns,
+            network::net_connectivity,
+            network::net_public_ip,
+            network::net_speed_test,
+            network::bt_status,
+            network::bt_action,
+            commands::trash_list,
+            commands::trash_restore,
+            commands::trash_delete,
+            commands::trash_empty,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running Deck");
+}
+
+/// Reads every system source against the real machine. Run with:
+/// `cargo test live_smoke -- --ignored --nocapture`
+#[cfg(test)]
+mod live {
+    #[test]
+    #[ignore]
+    fn live_smoke() {
+        let t = std::time::Instant::now();
+        macro_rules! show {
+            ($name:expr, $e:expr) => {{
+                let s = std::time::Instant::now();
+                match $e {
+                    Ok(v) => println!("{:<22} ok   {:>6} items  {:>5} ms", $name, v, s.elapsed().as_millis()),
+                    Err(e) => println!("{:<22} ERR  {e}", $name),
+                }
+            }};
+        }
+        show!("apt installed", crate::packages::apt_installed().map(|v| v.len()));
+        show!("flatpak", crate::packages::flatpak_installed().map(|v| v.len()));
+        show!("snap", crate::packages::snap_installed().map(|v| v.len()));
+        show!("desktop apps", Ok::<_, String>(crate::packages::desktop_apps().len()));
+        show!("apt history", Ok::<_, String>(crate::packages::history().len()));
+        show!("repositories", Ok::<_, String>(crate::packages::repositories().len()));
+        show!("orphans", crate::packages::orphans().map(|v| v.len()));
+        show!("updates", crate::packages::updates().map(|v| v.len()));
+        show!("services", crate::services::list(false).map(|v| v.len()));
+        show!("user services", crate::services::list(true).map(|v| v.len()));
+        show!("timers", crate::services::timers(false).map(|v| v.len()));
+        show!("boot blame", crate::services::boot().map(|b| b.blame.len()));
+        show!("autostart", Ok::<_, String>(crate::services::autostart().len()));
+        show!("cron", Ok::<_, String>(crate::services::cron_jobs().len()));
+        let hw = crate::hardware::collect();
+        show!("hw pci/usb/displays", Ok::<_, String>(hw.pci.len() * 10000 + hw.usb.len() * 100 + hw.displays.len()));
+        show!("power profiles", Ok::<_, String>(crate::power::info().profiles.map(|p| p.len()).unwrap_or(0)));
+        show!("drives", crate::storage::drives().map(|v| v.len()));
+        show!("cleanup", Ok::<_, String>(crate::cleanup::categories().len()));
+        show!("sockets", Ok::<_, String>(crate::sockets::all().len()));
+        println!("total {} ms", t.elapsed().as_millis());
+        println!("{:?}", crate::power::info());
+        println!("{:?}", crate::services::boot().map(|b| (b.summary, b.blame.into_iter().take(3).collect::<Vec<_>>())));
+    }
+}

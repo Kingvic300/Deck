@@ -1,0 +1,72 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Deck",
+  "version": "0.1.0",
+  "identifier": "io.github.kingvic300.deck",
+  "build": {
+    "beforeDevCommand": "npm run dev",
+    "devUrl": "http://localhost:1430",
+    "beforeBuildCommand": "npm run build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "withGlobalTauri": false,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Deck",
+        "width": 1360,
+        "height": 880,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "center": true,
+        "theme": "Dark",
+        "backgroundColor": "#0b0d10",
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "script-src": "'self'",
+        "style-src": "'self' 'unsafe-inline'",
+        "img-src": "'self' data: blob:",
+        "font-src": "'self' data:",
+        "connect-src": "'self' ipc: http://ipc.localhost",
+        "object-src": "'none'",
+        "frame-src": "'none'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["deb", "appimage", "rpm"],
+    "category": "Utility",
+    "shortDescription": "Linux desktop control center",
+    "longDescription": "Deck is an all-in-one Linux control center: system monitor, file manager, storage analyzer, process and service manager, network and security tools, developer toolkit and more, in one lightweight native app.",
+    "license": "MIT",
+    "copyright": "Copyright (c) Deck contributors",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.png"
+    ],
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],
+        "section": "utils"
+      },
+      "appimage": { "bundleMediaFramework": false }
+    },
+    "homepage": "https://github.com/Kingvic300/Deck",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBMUVCMzU1M0FBNjRERjMKUldUelRhWTZWYk1lcXNXeGdHdTZUNGdkdkwwcFk1TE5FVVBIaGZleXpYcXl4VGU1d3VxdVB3QTMK",
+      "endpoints": ["https://github.com/Kingvic300/Deck/releases/latest/download/latest.json"]
+    }
+  }
+}

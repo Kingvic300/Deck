@@ -1,0 +1,131 @@
+// Typed wrappers around Deck's Tauri commands. All system access goes through here.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+import type { AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+
+export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+export class CommandError extends Error {
+  kind: AppError["kind"];
+  constructor(e: AppError) {
+    super(e.message);
+    this.kind = e.kind;
+  }
+}
+
+async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+  if (!isTauri) throw new CommandError({ kind: "unsupported", message: "Deck's system features need the desktop app. Run it with `npm run tauri dev`." });
+  try {
+    return await invoke<T>(cmd, args);
+  } catch (e) {
+    if (e && typeof e === "object" && "message" in e) throw new CommandError(e as AppError);
+    throw new CommandError({ kind: "other", message: String(e) });
+  }
+}
+
+export type Settings = {
+  theme: "dark" | "light" | "system";
+  accent: string;
+  monitorIntervalMs: number;
+  backgroundMonitoring: boolean;
+  autoUpdate: boolean;
+  sidebarCollapsed: string[];
+  sidebarRail: boolean;
+  dashboardWidgets: string[];
+  filesShowHidden: boolean;
+  filesView: "list" | "grid";
+};
+
+export const api = {
+  environment: () => call<Environment>("get_environment"),
+  metricsLatest: () => call<Metrics | null>("metrics_latest"),
+  metricsHistory: () => call<Metrics[]>("metrics_history"),
+  settings: () => call<Partial<Settings>>("settings_get"),
+  setSetting: <K extends keyof Settings>(key: K, value: Settings[K]) => call<void>("settings_set", { key, value }),
+  operations: (limit?: number) => call<Operation[]>("operations_recent", { limit }),
+  places: () => call<Place[]>("fs_places"),
+  list: (path: string, showHidden: boolean) => call<Listing>("fs_list", { path, showHidden }),
+  properties: (path: string) => call<FileProperties>("fs_properties", { path }),
+  createFolder: (parent: string, name: string) => call<string>("fs_create_folder", { parent, name }),
+  createFile: (parent: string, name: string) => call<string>("fs_create_file", { parent, name }),
+  rename: (path: string, newName: string) => call<string>("fs_rename", { path, newName }),
+  transfer: (paths: string[], dest: string, mv: boolean) => call<string[]>("fs_transfer", { paths, dest, mv }),
+  trash: (paths: string[]) => call<void>("fs_trash", { paths }),
+  open: (path: string) => call<void>("fs_open", { path }),
+  checksum: (path: string, algo: "md5" | "sha256" | "sha512") => call<string>("fs_checksum", { path, algo }),
+  preview: (path: string) => call<Preview>("fs_preview", { path }),
+  archive: (paths: string[], dest: string, name: string) => call<string>("fs_archive", { paths, dest, name }),
+  extract: (path: string) => call<string>("fs_extract", { path }),
+  search: (root: string, query: string, includeHidden: boolean) => call<SearchResult>("fs_search", { root, query, includeHidden }),
+  dirSize: (path: string) => call<DirSize>("fs_dir_size", { path }),
+  cancelScans: () => call<void>("fs_cancel_scans"),
+  saveText: (path: string, contents: string) => call<void>("save_text", { path, contents }),
+  processes: () => call<ProcessRow[]>("proc_list"),
+  processDetails: (pid: number) => call<ProcessDetails>("proc_details", { pid }),
+  signal: (pid: number, signal: "TERM" | "KILL" | "STOP" | "CONT", name: string) => call<void>("proc_signal", { pid, signal, name }),
+  renice: (pid: number, value: number) => call<void>("proc_renice", { pid, value }),
+  sockets: () => call<Socket[]>("sockets_list"),
+  drives: () => call<BlockDevice[]>("storage_drives"),
+  smart: (device: string) => call<Smart>("storage_smart", { device }),
+  udisks: (action: "mount" | "unmount" | "power-off", device: string) => call<string>("storage_udisks", { action, device }),
+  format: (device: string, fsType: "ext4" | "vfat" | "exfat", label: string) => call<void>("storage_format", { device, fsType, label }),
+  benchmark: (dir: string) => call<Benchmark>("storage_benchmark", { dir }),
+  analyze: (path: string) => call<Analysis>("storage_analyze", { path }),
+  largeFiles: (root: string, minBytes: number) => call<Scan<FoundFile[]>>("storage_large_files", { root, minBytes }),
+  duplicates: (root: string, minBytes: number) => call<Scan<DuplicateGroup[]>>("storage_duplicates", { root, minBytes }),
+  emptyFolders: (root: string) => call<Scan<string[]>>("storage_empty_folders", { root }),
+  storageCancel: () => call<void>("storage_cancel"),
+  removeEmpty: (paths: string[]) => call<number>("storage_remove_empty", { paths }),
+  cleanupScan: () => call<CleanupCategory[]>("cleanup_scan"),
+  cleanupClean: (id: string) => call<number>("cleanup_clean", { id }),
+  apps: () => call<DesktopApp[]>("pkg_apps"),
+  icons: (paths: string[]) => call<(string | null)[]>("pkg_icons", { paths }),
+  launch: (id: string) => call<void>("pkg_launch", { id }),
+  installed: () => call<Installed>("pkg_installed"),
+  pkgSearch: (query: string) => call<Package[]>("pkg_search", { query }),
+  pkgDetails: (name: string) => call<AptDetails>("pkg_details", { name }),
+  pkgInstall: (source: string, id: string) => call<string>("pkg_install", { source, id }),
+  pkgRemove: (source: string, id: string) => call<string>("pkg_remove", { source, id }),
+  orphans: () => call<string[]>("pkg_orphans"),
+  autoremove: () => call<string>("pkg_autoremove"),
+  pkgHistory: () => call<HistoryEntry[]>("pkg_history"),
+  repositories: () => call<Repository[]>("pkg_repositories"),
+  updates: () => call<{ updates: Update[]; listsAgeSecs: number | null }>("updates_list"),
+  updatesRefresh: () => call<string>("updates_refresh"),
+  updatesInstall: (source: string, names: string[]) => call<string>("updates_install", { source, names }),
+  services: (user: boolean) => call<Service[]>("svc_list", { user }),
+  serviceAction: (unit: string, verb: "start" | "stop" | "restart" | "enable" | "disable", user: boolean) => call<void>("svc_action", { unit, verb, user }),
+  serviceDetails: (unit: string, user: boolean) => call<ServiceDetails>("svc_details", { unit, user }),
+  timers: (user: boolean) => call<Timer[]>("svc_timers", { user }),
+  boot: () => call<Boot>("svc_boot"),
+  startup: () => call<[Autostart[], CronJob[]]>("startup_list"),
+  startupSet: (id: string, enabled: boolean) => call<void>("startup_set", { id, enabled }),
+  startupAdd: (name: string, command: string) => call<string>("startup_add", { name, command }),
+  startupRemove: (id: string) => call<void>("startup_remove", { id }),
+  hardware: () => call<Hardware>("hw_collect"),
+  memoryModules: () => call<MemoryModule[]>("hw_memory_modules"),
+  power: () => call<PowerInfo>("power_info"),
+  setProfile: (profile: string) => call<void>("power_set_profile", { profile }),
+  sleep: (kind: "suspend" | "hibernate") => call<void>("power_sleep", { kind }),
+  setScreen: (timeouts: ScreenTimeouts) => call<void>("power_set_screen", { timeouts }),
+  batteryHistory: (hours: number) => call<[number, number, string, number | null][]>("power_battery_history", { hours }),
+  trashList: () => call<TrashEntry[]>("trash_list"),
+  trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
+  trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),
+  trashEmpty: () => call<number>("trash_empty"),
+  onMetrics: (cb: (m: Metrics) => void): Promise<UnlistenFn> => (isTauri ? listen<Metrics>("metrics", (e) => cb(e.payload)) : Promise.resolve(() => {})),
+};
+
+export function errorMessage(e: unknown): string {
+  return e instanceof Error ? e.message : String(e);
+}
+
+/** Ask where to save, then write the text. Returns the path, or null if cancelled. */
+export async function exportText(defaultName: string, contents: string): Promise<string | null> {
+  const { save } = await import("@tauri-apps/plugin-dialog");
+  const ext = defaultName.split(".").pop() ?? "txt";
+  const path = await save({ defaultPath: defaultName, filters: [{ name: ext.toUpperCase(), extensions: [ext] }] });
+  if (!path) return null;
+  await api.saveText(path, contents);
+  return path;
+}

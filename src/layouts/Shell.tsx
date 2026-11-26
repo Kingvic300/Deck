@@ -1,0 +1,65 @@
+import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "react";
+import { Sidebar } from "../components/Sidebar";
+import { rememberRoute, TopBar } from "../components/TopBar";
+import { CommandPalette, useCommandPalette } from "../components/CommandPalette";
+import { moduleById } from "../features/registry";
+import Planned from "../features/planned/Planned";
+import { useRoute } from "../hooks/useRoute";
+import { UpdateBanner } from "../services/updater";
+
+/** A crash in one module must not take down the whole app. */
+class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error(`[deck] module ${this.props.id} crashed`, error, info.componentStack);
+  }
+  componentDidUpdate(prev: { id: string }) {
+    if (prev.id !== this.props.id && this.state.error) this.setState({ error: null });
+  }
+  render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <div className="rounded-lg border border-bad/30 bg-bad/8 p-4">
+        <div className="font-semibold text-bad">This module hit an error</div>
+        <pre className="selectable mt-2 text-meta whitespace-pre-wrap text-fg-2">{this.state.error.message}</pre>
+      </div>
+    );
+  }
+}
+
+export function Shell() {
+  const route = useRoute();
+  const palette = useCommandPalette();
+  const mod = moduleById(route)!;
+  const Page = mod.page;
+  useEffect(() => rememberRoute(mod.id, mod.section), [mod]);
+
+  return (
+    <div className="flex h-full flex-col">
+      <UpdateBanner />
+      <TopBar section={mod.section} />
+      <div className="flex min-h-0 flex-1">
+        <Sidebar route={route} section={mod.section} />
+        <div className="flex min-w-0 flex-1 flex-col">
+          <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
+            {mod.layout === "full" ? (
+              <ModuleBoundary id={route}>
+                <Suspense fallback={null}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+              </ModuleBoundary>
+            ) : (
+              <div className="px-6 py-6">
+                <ModuleBoundary id={route}>
+                  <Suspense fallback={<div className="text-fg-3">Loading…</div>}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                </ModuleBoundary>
+              </div>
+            )}
+          </main>
+        </div>
+      </div>
+      {palette.open && <CommandPalette onClose={palette.close} />}
+    </div>
+  );
+}

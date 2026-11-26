@@ -1,0 +1,151 @@
+@import "tailwindcss";
+
+/* Theme tokens. Components use the Tailwind names below (bg-surface, text-fg, border-line…),
+   so switching data-theme on <html> re-themes everything without re-rendering. */
+:root,
+[data-theme="dark"] {
+  --bg: #0b0d10;
+  --chrome: #0e1116;
+  --surface: #11161d;
+  --raised: #171e27;
+  --hover: #1d2631;
+  --line-soft: #161c24;
+  --line: #1f2731;
+  --line-strong: #2c3744;
+  --fg: #e6edf3;
+  --fg-2: #9ba7b4;
+  --fg-3: #6a7684;
+  --accent: #3cc8dc;
+  --ok: #4fbf8b;
+  --warn: #e2b25b;
+  --bad: #ef6f6c;
+  --chart-2: #8d9cff;
+  --on-accent: #04171c;
+}
+
+[data-theme="light"] {
+  --bg: #f4f6f9;
+  --chrome: #eceff3;
+  --surface: #ffffff;
+  --raised: #f3f5f8;
+  --hover: #e8ecf1;
+  --line-soft: #eceff3;
+  --line: #dfe4ea;
+  --line-strong: #cbd2db;
+  --fg: #121820;
+  --fg-2: #4a5665;
+  --fg-3: #7a8593;
+  --ok: #24935f;
+  --warn: #b07d16;
+  --bad: #c9403d;
+  --chart-2: #5b6cf0;
+  --on-accent: #ffffff;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-chrome: var(--chrome);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-hover: var(--hover);
+  --color-line-soft: var(--line-soft);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-fg-3: var(--fg-3);
+  --color-accent: var(--accent);
+  --color-ok: var(--ok);
+  --color-warn: var(--warn);
+  --color-bad: var(--bad);
+  --color-chart-2: var(--chart-2);
+  --color-on-accent: var(--on-accent);
+
+  /* Type scale. Components use these steps only. */
+  --text-meta: 12px;
+  --text-meta--line-height: 16px;
+  --text-body: 13px;
+  --text-body--line-height: 18px;
+  --text-title: 15px;
+  --text-title--line-height: 20px;
+  --text-page: 20px;
+  --text-page--line-height: 26px;
+  --text-readout: 28px;
+  --text-readout--line-height: 32px;
+  --font-sans: "Inter", "Cantarell", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 18px;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  overflow: hidden;
+}
+
+/* Allow selecting values people may want to copy. */
+.selectable,
+input,
+textarea,
+code {
+  user-select: text;
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Full-width block inside a multi-column (masonry) layout. */
+.span-all {
+  column-span: all;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--accent) 30%, transparent);
+}
+input,
+select {
+  caret-color: var(--accent);
+  accent-color: var(--accent);
+}
+
+/* In the base layer so utilities such as focus-visible:outline-none can override it
+   (unlayered CSS would always win and draw a second ring inside styled fields). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--line-strong);
+  border-radius: 8px;
+  border: 3px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

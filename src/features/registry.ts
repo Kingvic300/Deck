@@ -1,0 +1,114 @@
+// Every Deck module registers here. The sidebar, command palette, plugin list and feature
+// tracker all read this list, so adding a module is one entry plus its page component.
+import { lazy, type ComponentType, type LazyExoticComponent } from "react";
+import {
+  Activity, AppWindow, Archive, BadgeInfo, Bell, Bluetooth, Boxes, Brush, Clipboard, Code2, Command, Container, Cpu,
+  FileSearch, FolderOpen, Gauge, GitBranch, HardDrive, LayoutDashboard, ListTree, Monitor, Network, Palette, Plug,
+  Power, RefreshCw, Rocket, ScrollText, Settings2, Shield, ShieldCheck, SquareTerminal, Stethoscope, Timer, Trash2,
+  Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, type LucideIcon,
+} from "lucide-react";
+
+/** Matches docs/FEATURES.md. A module is "verified" only after testing on real hardware. */
+export type Status = "planned" | "in-progress" | "implemented" | "tested" | "verified";
+
+export interface Module {
+  id: string;
+  label: string;
+  section: string;
+  icon: LucideIcon;
+  status: Status;
+  /** Roadmap phase that delivers the module (docs/ROADMAP.md). */
+  phase: number;
+  summary: string;
+  /** "full" pages fill the content area edge to edge (file manager, terminal). */
+  layout?: "full";
+  /** System tools the module depends on; the page shows which are missing and how to install them. */
+  needs?: string[];
+  keywords?: string[];
+  page?: LazyExoticComponent<ComponentType>;
+}
+
+export const SECTIONS = [
+  "Overview", "Files", "Performance", "System", "Network", "Security", "Developer",
+  "Maintenance", "Personalization", "Utilities", "Settings",
+] as const;
+
+const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
+
+export const MODULES: Module[] = [
+  // Overview
+  { id: "dashboard", label: "Dashboard", section: "Overview", icon: LayoutDashboard, status: "implemented", phase: 1, summary: "Live CPU, memory, storage, network, sensors and battery at a glance.", keywords: ["home", "overview"], page: page(() => import("./dashboard/Dashboard")) },
+  { id: "command-center", label: "Command Center", section: "Overview", icon: Command, status: "in-progress", phase: 9, summary: "Keyboard-driven palette (Ctrl+Space) to jump anywhere and run approved actions.", keywords: ["palette", "search", "launcher"], page: page(() => import("./command-center/CommandCenter")) },
+
+  // Files
+  { id: "files", label: "File Manager", section: "Files", icon: FolderOpen, status: "implemented", phase: 2, layout: "full", summary: "Tabs, dual pane, drag and drop, previews, archives, checksums and trash.", keywords: ["folder", "browse", "explorer"], needs: ["xdg-open"], page: page(() => import("./file-manager/FileManager")) },
+  { id: "trash", label: "Trash", section: "Files", icon: Trash2, status: "implemented", phase: 2, layout: "full", summary: "Restore or permanently delete trashed items.", keywords: ["bin", "deleted", "restore", "recycle"], page: page(() => import("./file-manager/TrashPage")) },
+  { id: "file-search", label: "File Search", section: "Files", icon: FileSearch, status: "implemented", phase: 2, summary: "Find files and folders by name anywhere on disk.", keywords: ["find", "locate"], page: page(() => import("./file-search/FileSearch")) },
+  { id: "storage", label: "Storage Manager", section: "Files", icon: HardDrive, status: "implemented", phase: 4, summary: "Drives, SMART health, mount and eject, treemap, large, duplicate and empty files, benchmark.", keywords: ["disk", "smart", "partition", "usb", "treemap", "duplicate"], needs: ["lsblk", "smartctl", "udisksctl"], page: page(() => import("./storage/Storage")) },
+
+  // Performance
+  { id: "monitor", label: "System Monitor", section: "Performance", icon: Activity, status: "implemented", phase: 3, summary: "History charts for CPU, memory, each disk, network interface, GPU and temperatures.", keywords: ["graph", "gpu", "history", "report"], page: page(() => import("./system-monitor/SystemMonitor")) },
+  { id: "processes", label: "Processes", section: "Performance", icon: ListTree, status: "implemented", phase: 4, layout: "full", summary: "Process tree, search, details, open files, connections, signals and priority.", keywords: ["task", "kill", "pid", "top"], page: page(() => import("./processes/Processes")) },
+  { id: "hardware", label: "Hardware", section: "Performance", icon: Cpu, status: "implemented", phase: 5, page: page(() => import("./hardware/Hardware")), keywords: ["pci", "usb", "bios", "motherboard", "display"], summary: "CPU, memory, GPU, board, firmware, PCI, USB, displays and peripherals.", needs: ["lspci", "lsusb"] },
+
+  // System
+  { id: "applications", label: "Applications", section: "System", icon: AppWindow, status: "implemented", phase: 5, page: page(() => import("./applications/Applications")), keywords: ["apt", "flatpak", "snap", "install", "uninstall", "package"], summary: "APT, Flatpak, Snap and AppImage: install, remove, update, inspect.", needs: ["apt", "flatpak", "snap", "pkexec"] },
+  { id: "services", label: "Services", section: "System", icon: Boxes, status: "implemented", phase: 5, page: page(() => import("./services/Services")), keywords: ["systemd", "systemctl", "daemon", "timer", "boot"], summary: "systemd units, timers, dependencies, logs and boot analysis.", needs: ["systemctl", "journalctl"] },
+  { id: "startup", label: "Startup Manager", section: "System", icon: Rocket, status: "implemented", phase: 5, page: page(() => import("./startup/Startup")), keywords: ["autostart", "login", "cron"], summary: "Autostart entries, startup services, cron jobs and slow-boot analysis." },
+  { id: "updates", label: "Updates", section: "System", icon: RefreshCw, status: "implemented", phase: 5, page: page(() => import("./updates/Updates")), keywords: ["upgrade", "security", "apt"], summary: "Pending APT, Flatpak and Snap updates, with security updates marked.", needs: ["apt", "pkexec"] },
+  { id: "power", label: "Power Manager", section: "System", icon: Power, status: "implemented", phase: 5, page: page(() => import("./power/Power")), keywords: ["battery", "suspend", "hibernate", "profile"], summary: "Battery health, power profiles, charging rate and thermal warnings.", needs: ["powerprofilesctl"] },
+
+  // Network
+  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "planned", phase: 6, summary: "Interfaces, addresses, DNS, gateway, connections and listening ports.", needs: ["nmcli", "ip", "ss"] },
+  { id: "net-diagnostics", label: "Diagnostics", section: "Network", icon: Stethoscope, status: "planned", phase: 6, summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
+  { id: "bluetooth", label: "Bluetooth", section: "Network", icon: Bluetooth, status: "planned", phase: 6, summary: "Adapters and paired devices.", needs: ["bluetoothctl"] },
+
+  // Security
+  { id: "security", label: "Security Center", section: "Security", icon: ShieldCheck, status: "planned", phase: 6, summary: "Permission audits, SUID files, SSH config, failed logins, Secure Boot and encryption status." },
+  { id: "firewall", label: "Firewall", section: "Security", icon: Shield, status: "planned", phase: 6, summary: "UFW status and rules.", needs: ["ufw", "pkexec"] },
+  { id: "privacy", label: "Privacy", section: "Security", icon: Eye, status: "planned", phase: 6, summary: "Recent-files history, clipboard data and app permissions." },
+
+  // Developer
+  { id: "developer", label: "Developer Toolkit", section: "Developer", icon: Code2, status: "planned", phase: 7, summary: "Localhost servers, port owners, project shortcuts and database services." },
+  { id: "docker", label: "Docker", section: "Developer", icon: Container, status: "planned", phase: 7, summary: "Containers, images, volumes, networks, logs and Compose.", needs: ["docker"] },
+  { id: "git-ssh", label: "Git and SSH", section: "Developer", icon: GitBranch, status: "planned", phase: 7, summary: "Repositories, status, history, SSH keys and hosts.", needs: ["git", "gh"] },
+  { id: "dev-envs", label: "Development Environments", section: "Developer", icon: Wrench, status: "planned", phase: 7, summary: "Node, Python, Rust, Go, Java, .NET, PHP and Flutter toolchains, PATH and env vars." },
+
+  // Maintenance
+  { id: "cleanup", label: "Cleanup", section: "Maintenance", icon: Trash2, status: "implemented", phase: 4, summary: "Caches, thumbnails, trash, APT cache and old journal logs, cleared only on request.", keywords: ["cache", "free space", "junk"], page: page(() => import("./cleanup/Cleanup")) },
+  { id: "backup", label: "Backup and Recovery", section: "Maintenance", icon: Archive, status: "planned", phase: 8, summary: "BorgBackup, Restic and Timeshift: schedules, history, restore and verification.", needs: ["borg", "restic", "timeshift"] },
+  { id: "logs", label: "Logs", section: "Maintenance", icon: ScrollText, status: "planned", phase: 8, summary: "Journal, kernel, boot and auth logs with live streaming and filters.", needs: ["journalctl"] },
+  { id: "diagnostics", label: "Diagnostics", section: "Maintenance", icon: Stethoscope, status: "planned", phase: 8, summary: "Health checker with evidence, severity and safe fixes." },
+
+  // Personalization
+  { id: "appearance-desktop", label: "Appearance", section: "Personalization", icon: Palette, status: "planned", phase: 8, summary: "GTK, icon and cursor themes, fonts, wallpapers and dark mode." },
+  { id: "display", label: "Display", section: "Personalization", icon: Monitor, status: "planned", phase: 8, summary: "Resolution, scaling, refresh rate and multiple monitors." },
+  { id: "desktop-settings", label: "Desktop Settings", section: "Personalization", icon: SlidersHorizontal, status: "planned", phase: 8, summary: "Panels, shortcuts, input devices and screen locking for XFCE, GNOME and KDE." },
+
+  // Utilities
+  { id: "terminal", label: "Terminal", section: "Utilities", icon: SquareTerminal, status: "planned", phase: 8, summary: "Real PTY terminal with tabs, split panes, profiles and search." },
+  { id: "clipboard", label: "Clipboard", section: "Utilities", icon: Clipboard, status: "planned", phase: 8, summary: "Local clipboard history with exclusions and one-click clearing." },
+  { id: "screenshots", label: "Screenshots", section: "Utilities", icon: Camera, status: "planned", phase: 8, summary: "Screenshots and screen recording integration." },
+  { id: "productivity", label: "Productivity Tools", section: "Utilities", icon: Timer, status: "planned", phase: 8, summary: "Calculator, unit converter, color picker, QR codes, notes and Pomodoro." },
+  { id: "automation", label: "Automation", section: "Utilities", icon: Workflow, status: "planned", phase: 8, summary: "Trigger, condition and action rules with history and one-click disable." },
+
+  // Settings
+  { id: "settings-general", label: "General", section: "Settings", icon: Settings2, status: "implemented", phase: 1, summary: "Updates and startup behavior.", page: page(() => import("./settings/General")) },
+  { id: "settings-appearance", label: "Appearance", section: "Settings", icon: Brush, status: "implemented", phase: 1, summary: "Theme and accent color.", keywords: ["theme", "dark", "light", "accent"], page: page(() => import("./settings/Appearance")) },
+  { id: "settings-performance", label: "Performance", section: "Settings", icon: Gauge, status: "implemented", phase: 1, summary: "Monitoring interval and background monitoring.", keywords: ["refresh", "interval"], page: page(() => import("./settings/Performance")) },
+  { id: "settings-notifications", label: "Notifications", section: "Settings", icon: Bell, status: "planned", phase: 8, summary: "Resource alerts and update notifications." },
+  { id: "settings-permissions", label: "Permissions", section: "Settings", icon: KeyRound, status: "implemented", phase: 1, summary: "How Deck asks for authorization, and the history of system operations.", keywords: ["polkit", "history", "audit"], page: page(() => import("./settings/Permissions")) },
+  { id: "settings-plugins", label: "Plugins", section: "Settings", icon: Plug, status: "implemented", phase: 1, summary: "Every Deck module, its status and what it needs.", keywords: ["modules", "features", "status"], page: page(() => import("./settings/Plugins")) },
+  { id: "settings-about", label: "About", section: "Settings", icon: BadgeInfo, status: "implemented", phase: 1, summary: "Version, updates and detected system environment.", keywords: ["version", "update", "distro", "kernel"], page: page(() => import("./settings/About")) },
+];
+
+export const moduleById = (id: string) => MODULES.find((m) => m.id === id);
+
+export const STATUS_LABEL: Record<Status, string> = {
+  planned: "Not started",
+  "in-progress": "In progress",
+  implemented: "Implemented",
+  tested: "Tested",
+  verified: "Verified",
+};
+

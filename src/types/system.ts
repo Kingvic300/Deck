@@ -1,0 +1,522 @@
+// Mirrors the Rust types in src-tauri/src/{environment,monitoring}. Keep in sync.
+
+export interface Distro {
+  id: string;
+  idLike: string[];
+  name: string;
+  prettyName: string;
+  version: string | null;
+  family: "debian" | "fedora" | "arch" | "suse" | "unknown";
+}
+
+export interface Desktop {
+  kind: "xfce" | "gnome" | "kde" | "other" | "unknown";
+  raw: string | null;
+  sessionType: string | null;
+}
+
+export interface Tool {
+  name: string;
+  purpose: string;
+  path: string | null;
+  package: string | null;
+}
+
+export interface Capabilities {
+  systemd: boolean;
+  battery: boolean;
+  hwmonSensors: number;
+  thermalZones: number;
+  cpufreq: boolean;
+  pressureStall: boolean;
+  polkit: boolean;
+}
+
+export interface Environment {
+  hostname: string | null;
+  username: string | null;
+  home: string | null;
+  shell: string | null;
+  kernel: string | null;
+  arch: string;
+  distro: Distro;
+  desktop: Desktop;
+  packageManagers: Tool[];
+  tools: Tool[];
+  capabilities: Capabilities;
+}
+
+export interface CpuMetrics {
+  usage: number;
+  cores: number[];
+  model: string;
+  frequencyMhz: number;
+  governor: string | null;
+  load: [number, number, number];
+  temperature: number | null;
+  pressure: number | null;
+}
+
+export interface MemoryMetrics {
+  total: number;
+  used: number;
+  available: number;
+  cached: number;
+  buffers: number;
+  swapTotal: number;
+  swapUsed: number;
+  pressure: number | null;
+}
+
+export interface Mount {
+  device: string;
+  mountPoint: string;
+  fileSystem: string;
+  total: number;
+  available: number;
+  removable: boolean;
+  readOnly: boolean;
+}
+
+export interface DiskIo {
+  name: string;
+  readBps: number;
+  writeBps: number;
+  busy: number;
+  latencyMs: number | null;
+}
+
+export interface NetIo {
+  name: string;
+  rxBps: number;
+  txBps: number;
+  rxTotal: number;
+  txTotal: number;
+}
+
+export interface Temperature {
+  chip: string;
+  label: string;
+  celsius: number;
+  high: number | null;
+  critical: number | null;
+}
+
+export interface Fan {
+  chip: string;
+  label: string;
+  rpm: number;
+}
+
+export interface Battery {
+  name: string;
+  model: string | null;
+  manufacturer: string | null;
+  technology: string | null;
+  status: string;
+  percent: number | null;
+  powerWatts: number | null;
+  energyNowWh: number | null;
+  energyFullWh: number | null;
+  energyFullDesignWh: number | null;
+  healthPercent: number | null;
+  cycleCount: number | null;
+  acOnline: boolean | null;
+}
+
+export interface Metrics {
+  timestamp: number;
+  uptime: number;
+  processCount: number;
+  cpu: CpuMetrics;
+  memory: MemoryMetrics;
+  mounts: Mount[];
+  disks: DiskIo[];
+  network: NetIo[];
+  temperatures: Temperature[];
+  fans: Fan[];
+  batteries: Battery[];
+  gpus: Gpu[];
+}
+
+export interface Gpu {
+  card: string;
+  name: string;
+  vendor: string;
+  driver: string | null;
+  pciSlot: string | null;
+  busyPercent: number | null;
+  vramUsed: number | null;
+  vramTotal: number | null;
+  freqMhz: number | null;
+  maxFreqMhz: number | null;
+  temperature: number | null;
+  powerWatts: number | null;
+}
+
+export interface Operation {
+  id: number;
+  at: number;
+  module: string;
+  action: string;
+  target: string | null;
+  outcome: string;
+  detail: string | null;
+}
+
+export interface AppError {
+  kind: "permission" | "not_found" | "io" | "database" | "json" | "invalid_input" | "unsupported" | "other";
+  message: string;
+}
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  kind: "dir" | "file" | "symlink" | "other";
+  targetIsDir: boolean;
+  size: number;
+  modified: number | null;
+  mode: number;
+  hidden: boolean;
+  readable: boolean;
+}
+
+export interface Listing {
+  path: string;
+  parent: string | null;
+  entries: FileEntry[];
+  hiddenCount: number;
+  writable: boolean;
+}
+
+export interface FileProperties {
+  entry: FileEntry;
+  permissions: string;
+  octal: string;
+  owner: string;
+  group: string;
+  uid: number;
+  gid: number;
+  linkTarget: string | null;
+  hardLinks: number;
+  inode: number;
+  device: number;
+  accessed: number | null;
+  created: number | null;
+  children: number | null;
+}
+
+export interface Place {
+  id: string;
+  label: string;
+  path: string;
+}
+
+export interface TrashEntry {
+  id: string;
+  name: string;
+  originalPath: string;
+  deletedAt: number;
+  isDir: boolean;
+  size: number | null;
+  entries: number | null;
+}
+
+export type Preview =
+  | { kind: "text"; text: string; truncated: boolean }
+  | { kind: "image"; dataUrl: string }
+  | { kind: "binary" }
+  | { kind: "tooLarge"; size: number };
+
+export interface SearchResult {
+  entries: FileEntry[];
+  scanned: number;
+  truncated: boolean;
+  cancelled: boolean;
+}
+
+export interface DirSize {
+  bytes: number;
+  files: number;
+  dirs: number;
+  unreadable: number;
+  cancelled: boolean;
+}
+
+export interface ProcessRow {
+  pid: number;
+  ppid: number | null;
+  name: string;
+  command: string;
+  user: string;
+  uid: number | null;
+  cpu: number;
+  memory: number;
+  status: string;
+  nice: number | null;
+  threads: number;
+  startTime: number;
+  readBps: number;
+  writeBps: number;
+}
+
+export interface Socket {
+  protocol: "tcp" | "tcp6" | "udp" | "udp6";
+  localAddress: string;
+  localPort: number;
+  remoteAddress: string;
+  remotePort: number;
+  state: string;
+  uid: number;
+  inode: number;
+  pid: number | null;
+  process: string | null;
+}
+
+export interface ProcessDetails {
+  pid: number;
+  exe: string | null;
+  cwd: string | null;
+  cmdline: string[];
+  environCount: number;
+  openFiles: { fd: number; target: string }[] | null;
+  sockets: Socket[];
+  limits: string | null;
+  cgroup: string | null;
+  oomScore: number | null;
+  restricted: boolean;
+}
+
+export interface BlockDevice {
+  name: string;
+  path: string;
+  kind: string;
+  size: number;
+  fsType: string | null;
+  fsVersion: string | null;
+  label: string | null;
+  uuid: string | null;
+  mountpoints: string[];
+  model: string | null;
+  serial: string | null;
+  transport: string | null;
+  removable: boolean;
+  readOnly: boolean;
+  rotational: boolean;
+  fsUsed: number | null;
+  fsAvail: number | null;
+  partType: string | null;
+  children: BlockDevice[];
+}
+
+export interface Smart {
+  device: string;
+  passed: boolean | null;
+  model: string | null;
+  serial: string | null;
+  firmware: string | null;
+  temperature: number | null;
+  powerOnHours: number | null;
+  powerCycles: number | null;
+  percentageUsed: number | null;
+  availableSpare: number | null;
+  mediaErrors: number | null;
+  reallocatedSectors: number | null;
+  pendingSectors: number | null;
+  dataWrittenBytes: number | null;
+  messages: string[];
+}
+
+export interface Benchmark {
+  directory: string;
+  size: number;
+  writeBps: number;
+  readBps: number;
+  readCached: boolean;
+}
+
+export interface SizeNode {
+  name: string;
+  path: string;
+  size: number;
+  files: number;
+  isDir: boolean;
+}
+
+export interface Analysis {
+  path: string;
+  total: number;
+  children: SizeNode[];
+  cancelled: boolean;
+}
+
+export interface FoundFile {
+  path: string;
+  size: number;
+  modified: number | null;
+}
+
+export interface DuplicateGroup {
+  size: number;
+  hash: string;
+  files: FoundFile[];
+}
+
+export interface Scan<T> {
+  items: T;
+  cancelled: boolean;
+}
+
+export interface CleanupCategory {
+  id: string;
+  label: string;
+  description: string;
+  paths: string[];
+  size: number;
+  items: number;
+  needsPassword: boolean;
+  available: boolean;
+  effect: string;
+}
+
+export interface Package {
+  source: "apt" | "flatpak" | "snap" | "appimage";
+  id: string;
+  name: string;
+  version: string;
+  size: number | null;
+  summary: string;
+  manual: boolean | null;
+  origin: string | null;
+}
+export interface DesktopApp {
+  id: string;
+  name: string;
+  comment: string | null;
+  exec: string | null;
+  icon: string | null;
+  iconPath: string | null;
+  categories: string[];
+  path: string;
+  source: string;
+}
+export interface Installed {
+  apt: Package[] | null;
+  flatpak: Package[] | null;
+  snap: Package[] | null;
+  appimage: Package[];
+}
+export interface AptDetails {
+  show: string;
+  depends: string[];
+  requiredBy: string[];
+}
+export interface HistoryEntry {
+  date: string;
+  command: string | null;
+  action: string;
+  packages: string[];
+  requestedBy: string | null;
+}
+export interface Repository {
+  file: string;
+  line: string;
+  enabled: boolean;
+}
+export interface Update {
+  source: "apt" | "flatpak" | "snap";
+  name: string;
+  current: string | null;
+  available: string;
+  origin: string | null;
+  security: boolean;
+}
+export interface Service {
+  unit: string;
+  description: string;
+  load: string;
+  active: string;
+  sub: string;
+  enabled: string | null;
+  user: boolean;
+}
+export interface ServiceDetails {
+  status: string;
+  properties: [string, string][];
+  requires: string[];
+  requiredBy: string[];
+  logs: string;
+}
+export interface Timer {
+  unit: string;
+  activates: string;
+  next: number | null;
+  last: number | null;
+}
+export interface Boot {
+  summary: string;
+  defaultTarget: string;
+  blame: [string, number][];
+  criticalChain: string;
+}
+export interface Autostart {
+  id: string;
+  name: string;
+  exec: string;
+  comment: string | null;
+  enabled: boolean;
+  scope: "user" | "system";
+  onlyIn: string | null;
+  path: string;
+}
+export interface CronJob {
+  source: string;
+  schedule: string;
+  user: string | null;
+  command: string;
+}
+export interface HwDevice {
+  slot: string;
+  class: string;
+  vendor: string;
+  name: string;
+  driver: string | null;
+}
+export interface Hardware {
+  cpu: [string, string][];
+  system: [string, string][];
+  memoryTotal: number;
+  pci: HwDevice[];
+  usb: HwDevice[];
+  displays: { output: string; connected: boolean; primary: boolean; resolution: string | null; refresh: string | null; sizeMm: string | null; modes: string[] }[];
+  network: { name: string; mac: string | null; driver: string | null; kind: string; state: string | null; speedMbps: number | null }[];
+  input: string[];
+  sound: string[];
+  bluetooth: string[];
+  firmware: [string, string][];
+  missing: string[];
+}
+export interface MemoryModule {
+  locator: string;
+  size: string;
+  kind: string;
+  speed: string;
+  manufacturer: string;
+  partNumber: string;
+}
+export interface ScreenTimeouts {
+  blankOnAc: number;
+  blankOnBattery: number;
+  offOnAc: number | null;
+  offOnBattery: number | null;
+}
+export interface PowerInfo {
+  profiles: string[] | null;
+  activeProfile: string | null;
+  profileDriver: string | null;
+  tlp: boolean;
+  canSuspend: boolean;
+  canHibernate: boolean;
+  screen: ScreenTimeouts | null;
+  desktop: string;
+}

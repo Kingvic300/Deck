@@ -1,0 +1,161 @@
+// Small shared building blocks. Kept deliberately plain: thin borders, tight spacing.
+import type { ReactNode } from "react";
+import { AlertTriangle, Info } from "lucide-react";
+import { STATUS_LABEL, type Status } from "../features/registry";
+
+export function cx(...c: (string | false | null | undefined)[]) {
+  return c.filter(Boolean).join(" ");
+}
+
+/** A titled block. No header bar or icon: the title row is part of the content. */
+export function Panel({ title, meta, actions, children, className }: { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+  return (
+    <section className={cx("rounded-md border border-line bg-surface p-4", className)}>
+      {title && (
+        <header className="mb-3 flex items-baseline gap-2">
+          <h2 className="font-semibold">{title}</h2>
+          {meta && <span className="truncate text-meta text-fg-3">{meta}</span>}
+          <div className="ml-auto flex items-center gap-1 self-center text-fg-3">{actions}</div>
+        </header>
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** The one number a block answers, in the terminal's monospace. */
+export function Readout({ value, unit, label, tone }: { value: ReactNode; unit?: ReactNode; label?: ReactNode; tone?: "warn" | "bad" }) {
+  return (
+    <div className="min-w-0">
+      <div className={cx("flex items-baseline gap-1 font-mono", tone === "bad" ? "text-bad" : tone === "warn" ? "text-warn" : "text-fg")}>
+        <span className="num text-readout font-medium tracking-tight">{value}</span>
+        {unit && <span className="text-body text-fg-2">{unit}</span>}
+      </div>
+      {label && <div className="num truncate text-meta text-fg-3">{label}</div>}
+    </div>
+  );
+}
+
+export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-5 flex items-end gap-4">
+      <div>
+        <h1 className="text-page font-semibold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-fg-2">{subtitle}</p>}
+      </div>
+      <div className="ml-auto flex items-center gap-2">{actions}</div>
+    </div>
+  );
+}
+
+/** Horizontal usage bar. Colors shift to warning/critical at the given thresholds. */
+export function Meter({ value, warn = 80, crit = 92, className }: { value: number; warn?: number; crit?: number; className?: string }) {
+  const v = Math.max(0, Math.min(100, value));
+  // Neutral until it matters: color only marks a warning or a critical level.
+  const color = v >= crit ? "bg-bad" : v >= warn ? "bg-warn" : "bg-fg-3";
+  return (
+    <div className={cx("h-1 w-full overflow-hidden rounded-full bg-line", className)} role="meter" aria-valuenow={Math.round(v)} aria-valuemin={0} aria-valuemax={100}>
+      <div className={cx("h-full rounded-full transition-[width] duration-200", color)} style={{ width: `${v}%` }} />
+    </div>
+  );
+}
+
+export function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <div className="text-meta text-fg-3">{label}</div>
+      <div className="num truncate text-title font-semibold">{value}</div>
+      {hint && <div className="num truncate text-meta text-fg-3">{hint}</div>}
+    </div>
+  );
+}
+
+export function KV({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="grid grid-cols-[minmax(110px,auto)_1fr] gap-x-4 gap-y-1.5">
+      {rows.map(([k, v]) => (
+        <div key={k} className="contents">
+          <dt className="text-fg-3">{k}</dt>
+          <dd className="selectable num min-w-0 truncate">{v ?? <span className="text-fg-3">Unknown</span>}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const STATUS_STYLE: Record<Status, string> = {
+  planned: "text-fg-3 bg-raised",
+  "in-progress": "text-warn bg-warn/12",
+  implemented: "text-accent bg-accent/12",
+  tested: "text-ok bg-ok/12",
+  verified: "text-ok bg-ok/12",
+};
+
+export function StatusBadge({ status }: { status: Status }) {
+  return <span className={cx("rounded px-1.5 py-px text-meta font-medium whitespace-nowrap", STATUS_STYLE[status])}>{STATUS_LABEL[status]}</span>;
+}
+
+export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
+  const Icon = tone === "warn" ? AlertTriangle : Info;
+  return (
+    <div className={cx("flex gap-2.5 rounded-md border px-3 py-2.5", tone === "warn" ? "border-warn/30 bg-warn/8" : "border-line bg-raised")}>
+      <Icon className={cx("mt-0.5 size-4 shrink-0", tone === "warn" ? "text-warn" : "text-fg-3")} />
+      <div className="text-fg-2">{children}</div>
+    </div>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="py-2 text-fg-3">{children}</p>;
+}
+
+export function Button({ children, onClick, variant = "default", disabled, title, className }: { children: ReactNode; onClick?: () => void; variant?: "default" | "primary" | "ghost"; disabled?: boolean; title?: string; className?: string }) {
+  return (
+    <button
+      type="button"
+      title={title}
+      disabled={disabled}
+      onClick={onClick}
+      className={cx(
+        "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-body font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4",
+        variant === "primary" && "bg-accent text-on-accent hover:brightness-110",
+        variant === "default" && "border border-line-strong bg-raised hover:bg-hover",
+        variant === "ghost" && "text-fg-2 hover:bg-hover hover:text-fg",
+        className,
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={cx("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-accent" : "bg-line-strong")}
+    >
+      <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", checked ? "left-[18px]" : "left-0.5")} />
+    </button>
+  );
+}
+
+export function SettingRow({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="flex items-center gap-6 border-b border-line-soft py-3 last:border-0">
+      <div className="min-w-0 flex-1">
+        <div className="font-medium">{title}</div>
+        {description && <div className="text-meta text-fg-3">{description}</div>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="rounded border border-line-strong bg-raised px-1.5 py-px font-sans text-meta text-fg-2">{children}</kbd>;
+}
