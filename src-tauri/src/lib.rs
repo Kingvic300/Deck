@@ -1,6 +1,7 @@
 mod cleanup;
 mod commands;
 mod database;
+mod developer;
 mod environment;
 mod error;
 mod exec;
@@ -151,6 +152,20 @@ pub fn run() {
             security::privacy_clear,
             security::privacy_devices,
             security::privacy_clear_deck_history,
+            developer::dev_toolchains,
+            developer::dev_venvs,
+            developer::dev_env,
+            developer::dev_set_env,
+            developer::dev_servers,
+            developer::dev_repos,
+            developer::dev_repo_details,
+            developer::dev_git_config,
+            developer::dev_ssh,
+            developer::dev_ssh_generate,
+            developer::dev_docker,
+            developer::dev_docker_action,
+            developer::dev_docker_logs,
+            developer::dev_databases,
             commands::trash_list,
             commands::trash_restore,
             commands::trash_delete,
@@ -202,6 +217,15 @@ mod live {
         let a = crate::security::audit();
         show!("audit findings", Ok::<_, String>(a.len()));
         for x in &a { println!("   [{}] {} ({} evidence)", x.severity, x.title, x.evidence.len()); }
+        show!("toolchains", Ok::<_, String>(crate::developer::toolchains().iter().filter(|t| t.version.is_some()).count()));
+        show!("venvs", Ok::<_, String>(crate::developer::venvs().len()));
+        show!("servers", Ok::<_, String>(crate::developer::local_servers().len()));
+        show!("repos", Ok::<_, String>(crate::developer::repos(false).len()));
+        show!("ssh keys", Ok::<_, String>(crate::developer::ssh_keys().len()));
+        let d = crate::developer::docker();
+        show!("docker containers", if d.available { Ok(d.containers.len()) } else { Err(d.error.unwrap_or_default()) });
+        show!("databases", Ok::<_, String>(crate::developer::databases().iter().filter(|x| x.listening || x.unit.is_some()).count()));
+        show!("sqlite files", Ok::<_, String>(crate::developer::sqlite_files().len()));
         show!("history files", Ok::<_, String>(crate::security::history_files().len()));
         show!("devices in use", Ok::<_, String>(crate::security::devices_in_use().len()));
         println!("total {} ms", t.elapsed().as_millis());

@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -131,6 +131,20 @@ export const api = {
   privacyClear: (id: string) => call<void>("privacy_clear", { id }),
   privacyDevices: () => call<DeviceUse[]>("privacy_devices"),
   clearDeckHistory: () => call<void>("privacy_clear_deck_history"),
+  toolchains: () => call<Toolchain[]>("dev_toolchains"),
+  venvs: () => call<{ path: string; python: string | null }[]>("dev_venvs"),
+  env: () => call<EnvInfo>("dev_env"),
+  setEnv: (key: string, value: string | null) => call<void>("dev_set_env", { key, value }),
+  servers: () => call<LocalServer[]>("dev_servers"),
+  repos: (sizes: boolean) => call<Repo[]>("dev_repos", { sizes }),
+  repoDetails: (path: string) => call<RepoDetails>("dev_repo_details", { path }),
+  gitConfig: () => call<[[string, string][], string | null]>("dev_git_config"),
+  ssh: () => call<[SshKey[], SshHost[]]>("dev_ssh"),
+  sshGenerate: (name: string, comment: string, passphrase: string) => call<string>("dev_ssh_generate", { name, comment, passphrase }),
+  docker: () => call<DockerInfo>("dev_docker"),
+  dockerAction: (kind: string, action: string, id: string) => call<string>("dev_docker_action", { kind, action, id }),
+  dockerLogs: (id: string) => call<string>("dev_docker_logs", { id }),
+  databases: () => call<[DbService[], [string, number][]]>("dev_databases"),
   trashList: () => call<TrashEntry[]>("trash_list"),
   trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
   trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),

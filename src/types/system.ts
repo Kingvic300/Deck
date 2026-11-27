@@ -605,3 +605,82 @@ export interface DeviceUse {
   pid: number;
   process: string;
 }
+
+export interface Toolchain {
+  name: string;
+  group: string;
+  path: string | null;
+  version: string | null;
+  package: string;
+}
+export interface EnvInfo {
+  variables: [string, string][];
+  path: { dir: string; exists: boolean; duplicate: boolean; programs: number }[];
+  managed: [string, string][];
+  managedFile: string;
+}
+export interface LocalServer {
+  port: number;
+  address: string;
+  protocol: string;
+  pid: number | null;
+  process: string | null;
+  command: string | null;
+  cwd: string | null;
+  url: string | null;
+}
+export interface Repo {
+  path: string;
+  name: string;
+  branch: string | null;
+  changes: number;
+  ahead: number;
+  behind: number;
+  lastCommit: string | null;
+  lastCommitAt: number | null;
+  remote: string | null;
+  artifacts: [string, number][];
+}
+export interface RepoDetails {
+  status: string;
+  log: [string, string, string, number][];
+  branches: string[];
+  remotes: string;
+}
+export interface SshKey {
+  path: string;
+  kind: string;
+  bits: number | null;
+  fingerprint: string;
+  comment: string;
+  publicKey: string;
+  hasPrivate: boolean;
+}
+export interface SshHost {
+  alias: string;
+  hostName: string | null;
+  user: string | null;
+  port: string | null;
+  identity: string | null;
+}
+export interface DockerInfo {
+  available: boolean;
+  error: string | null;
+  containers: Record<string, string>[];
+  images: Record<string, string>[];
+  volumes: Record<string, string>[];
+  networks: Record<string, string>[];
+  stats: Record<string, string>[];
+  compose: Record<string, string>[];
+  disk: Record<string, string>[];
+}
+export interface DbService {
+  name: string;
+  unit: string | null;
+  active: string | null;
+  port: number;
+  listening: boolean;
+  process: string | null;
+  client: string | null;
+  connect: string;
+}

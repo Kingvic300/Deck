@@ -69,10 +69,10 @@ export const MODULES: Module[] = [
   { id: "privacy", label: "Privacy", section: "Security", icon: Eye, status: "implemented", phase: 6, page: page(() => import("./security/Privacy")), keywords: ["camera", "microphone", "history", "recent files"], summary: "Recent-files history, clipboard data and app permissions." },
 
   // Developer
-  { id: "developer", label: "Developer Toolkit", section: "Developer", icon: Code2, status: "planned", phase: 7, summary: "Localhost servers, port owners, project shortcuts and database services." },
-  { id: "docker", label: "Docker", section: "Developer", icon: Container, status: "planned", phase: 7, summary: "Containers, images, volumes, networks, logs and Compose.", needs: ["docker"] },
-  { id: "git-ssh", label: "Git and SSH", section: "Developer", icon: GitBranch, status: "planned", phase: 7, summary: "Repositories, status, history, SSH keys and hosts.", needs: ["git", "gh"] },
-  { id: "dev-envs", label: "Development Environments", section: "Developer", icon: Wrench, status: "planned", phase: 7, summary: "Node, Python, Rust, Go, Java, .NET, PHP and Flutter toolchains, PATH and env vars." },
+  { id: "developer", label: "Developer Toolkit", section: "Developer", icon: Code2, status: "implemented", phase: 7, page: page(() => import("./developer/DeveloperToolkit")), keywords: ["localhost", "port", "server", "database", "node_modules"], summary: "Localhost servers, port owners, project shortcuts and database services." },
+  { id: "docker", label: "Docker", section: "Developer", icon: Container, status: "implemented", phase: 7, page: page(() => import("./developer/Docker")), keywords: ["container", "image", "compose"], summary: "Containers, images, volumes, networks, logs and Compose.", needs: ["docker"] },
+  { id: "git-ssh", label: "Git and SSH", section: "Developer", icon: GitBranch, status: "implemented", phase: 7, page: page(() => import("./developer/GitSsh")), keywords: ["repository", "commit", "branch", "key"], summary: "Repositories, status, history, SSH keys and hosts.", needs: ["git", "gh"] },
+  { id: "dev-envs", label: "Development Environments", section: "Developer", icon: Wrench, status: "implemented", phase: 7, page: page(() => import("./developer/DevEnvironments")), keywords: ["node", "python", "rust", "go", "java", "path", "env"], summary: "Node, Python, Rust, Go, Java, .NET, PHP and Flutter toolchains, PATH and env vars." },
 
   // Maintenance
   { id: "cleanup", label: "Cleanup", section: "Maintenance", icon: Trash2, status: "implemented", phase: 4, summary: "Caches, thumbnails, trash, APT cache and old journal logs, cleared only on request.", keywords: ["cache", "free space", "junk"], page: page(() => import("./cleanup/Cleanup")) },
