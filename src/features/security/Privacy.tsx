@@ -3,7 +3,7 @@ import { Camera, Mic } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { navigate } from "../../hooks/useRoute";
-import { Button, Empty, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes } from "../../utils/format";
 import type { HistoryFile } from "../../types/system";
@@ -36,7 +36,7 @@ export default function Privacy() {
 
       <Panel title="Activity history">
         {!history.data ? (
-          <Empty>Reading…</Empty>
+          <Skeleton count={3} />
         ) : history.data.length === 0 ? (
           <Empty>No history files found.</Empty>
         ) : (

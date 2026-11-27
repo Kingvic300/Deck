@@ -1,5 +1,5 @@
 // Small shared building blocks. Kept deliberately plain: thin borders, tight spacing.
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { AlertTriangle, Info } from "lucide-react";
 import { STATUS_LABEL, type Status } from "../features/registry";
 
@@ -101,6 +101,98 @@ export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; ch
     <div className={cx("flex gap-2.5 rounded-md border px-3 py-2.5", tone === "warn" ? "border-warn/30 bg-warn/8" : "border-line bg-raised")}>
       <Icon className={cx("mt-0.5 size-4 shrink-0", tone === "warn" ? "text-warn" : "text-fg-3")} />
       <div className="text-fg-2">{children}</div>
+    </div>
+  );
+}
+
+/** One placeholder bar. */
+export function Bone({ className, style }: { className?: string; style?: CSSProperties }) {
+  return <div aria-hidden className={cx("skeleton rounded", className)} style={style} />;
+}
+
+// Widths cycle so rows look like real, uneven content rather than a striped block.
+const WIDTHS = ["72%", "54%", "88%", "63%", "47%", "80%", "58%", "69%"];
+
+/**
+ * Loading placeholder shaped like what is coming: table rows, panels, a readout block, app
+ * cards, or a whole page. `label` is read by screen readers and, for slow operations, shown.
+ */
+export function Skeleton({ variant = "rows", count, label, showLabel }: { variant?: "rows" | "panels" | "readout" | "cards" | "page"; count?: number; label?: string; showLabel?: boolean }) {
+  const n = count ?? { rows: 8, panels: 4, readout: 1, cards: 12, page: 1 }[variant];
+  let body: ReactNode;
+  if (variant === "rows") {
+    body = (
+      <div className="divide-y divide-line-soft">
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="flex items-center gap-4 py-2.5">
+            <Bone className="h-3.5 w-1/4" />
+            <Bone className="h-3" style={{ width: WIDTHS[i % WIDTHS.length], maxWidth: "45%" }} />
+            <Bone className="ml-auto h-3 w-16" />
+          </div>
+        ))}
+      </div>
+    );
+  } else if (variant === "panels") {
+    body = (
+      <div className="grid gap-3 lg:grid-cols-2">
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="space-y-3 rounded-md border border-line bg-surface p-4">
+            <Bone className="h-4 w-28" />
+            {Array.from({ length: 4 }, (_, j) => (
+              <div key={j} className="flex gap-4">
+                <Bone className="h-3 w-24" />
+                <Bone className="h-3" style={{ width: WIDTHS[(i + j) % WIDTHS.length], maxWidth: "55%" }} />
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+    );
+  } else if (variant === "readout") {
+    body = (
+      <div className="space-y-4">
+        <div className="flex items-end gap-6">
+          <Bone className="h-8 w-20" />
+          <Bone className="h-1 flex-1" />
+        </div>
+        <Bone className="h-12 w-full" />
+        {Array.from({ length: 3 }, (_, i) => (
+          <div key={i} className="flex justify-between">
+            <Bone className="h-3 w-24" />
+            <Bone className="h-3 w-16" />
+          </div>
+        ))}
+      </div>
+    );
+  } else if (variant === "cards") {
+    body = (
+      <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))" }}>
+        {Array.from({ length: n }, (_, i) => (
+          <div key={i} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+            <Bone className="size-9 shrink-0 rounded-md" />
+            <div className="flex-1 space-y-2">
+              <Bone className="h-3.5 w-1/2" />
+              <Bone className="h-3" style={{ width: WIDTHS[i % WIDTHS.length] }} />
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  } else {
+    body = (
+      <div className="space-y-5">
+        <div className="space-y-2">
+          <Bone className="h-6 w-56" />
+          <Bone className="h-3.5 w-96 max-w-full" />
+        </div>
+        <Skeleton variant="rows" count={6} />
+      </div>
+    );
+  }
+  return (
+    <div role="status" aria-live="polite" aria-label={label ?? "Loading"}>
+      {body}
+      {label && showLabel && <p className="mt-3 text-meta text-fg-3">{label}</p>}
     </div>
   );
 }

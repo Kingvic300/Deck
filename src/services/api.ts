@@ -31,6 +31,9 @@ export type Settings = {
   autoUpdate: boolean;
   sidebarCollapsed: string[];
   sidebarRail: boolean;
+  terminalFontSize: number;
+  terminalTheme: "deck" | "light" | "solarized" | "contrast";
+  terminalShell: string;
   dashboardWidgets: string[];
   filesShowHidden: boolean;
   filesView: "list" | "grid";
@@ -145,6 +148,12 @@ export const api = {
   dockerAction: (kind: string, action: string, id: string) => call<string>("dev_docker_action", { kind, action, id }),
   dockerLogs: (id: string) => call<string>("dev_docker_logs", { id }),
   databases: () => call<[DbService[], [string, number][]]>("dev_databases"),
+  ptyShells: () => call<[string[], string | null]>("pty_shells"),
+  ptyOpen: (shell: string | null, cwd: string | null, cols: number, rows: number) => call<number>("pty_open", { shell, cwd, cols, rows }),
+  ptyWrite: (id: number, data: string) => call<void>("pty_write", { id, data }),
+  ptyResize: (id: number, cols: number, rows: number) => call<void>("pty_resize", { id, cols, rows }),
+  ptyClose: (id: number) => call<void>("pty_close", { id }),
+  ptyCwd: (id: number) => call<string | null>("pty_cwd", { id }),
   trashList: () => call<TrashEntry[]>("trash_list"),
   trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
   trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),

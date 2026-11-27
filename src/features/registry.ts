@@ -86,7 +86,7 @@ export const MODULES: Module[] = [
   { id: "desktop-settings", label: "Desktop Settings", section: "Personalization", icon: SlidersHorizontal, status: "planned", phase: 8, summary: "Panels, shortcuts, input devices and screen locking for XFCE, GNOME and KDE." },
 
   // Utilities
-  { id: "terminal", label: "Terminal", section: "Utilities", icon: SquareTerminal, status: "planned", phase: 8, summary: "Real PTY terminal with tabs, split panes, profiles and search." },
+  { id: "terminal", label: "Terminal", section: "Utilities", icon: SquareTerminal, status: "implemented", phase: 8, layout: "full", page: page(() => import("./terminal/TerminalPage")), keywords: ["shell", "bash", "zsh", "console", "pty"], summary: "Real PTY terminal with tabs, split panes, profiles and search." },
   { id: "clipboard", label: "Clipboard", section: "Utilities", icon: Clipboard, status: "planned", phase: 8, summary: "Local clipboard history with exclusions and one-click clearing." },
   { id: "screenshots", label: "Screenshots", section: "Utilities", icon: Camera, status: "planned", phase: 8, summary: "Screenshots and screen recording integration." },
   { id: "productivity", label: "Productivity Tools", section: "Utilities", icon: Timer, status: "planned", phase: 8, summary: "Calculator, unit converter, color picker, QR codes, notes and Pomodoro." },

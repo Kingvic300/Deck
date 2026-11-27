@@ -3,7 +3,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { navigate } from "../../hooks/useRoute";
-import { Button, Empty, Notice, PageHeader, Panel, Toggle } from "../../components/ui";
+import { Button, Empty, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 
 export default function Startup() {
@@ -68,7 +68,7 @@ export default function Startup() {
       )}
       <Panel title="Login programs" meta={`${apps.filter((a) => a.enabled).length} of ${apps.length} enabled`}>
         {!data ? (
-          <Empty>Loading…</Empty>
+          <Skeleton count={6} />
         ) : (
           <ul className="divide-y divide-line-soft">
             {apps.map((a) => (

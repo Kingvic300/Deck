@@ -17,6 +17,7 @@ mod services;
 mod sockets;
 mod storage;
 mod sysfs;
+mod terminal;
 
 use tauri::Manager;
 
@@ -52,6 +53,7 @@ pub fn run() {
             monitor.spawn(app.handle().clone());
             app.manage(monitor);
             app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
+            app.manage(std::sync::Arc::new(terminal::Terminals::default()));
 
             // Deck draws its own navigation; no native menu bar.
             app.remove_menu()?;
@@ -166,6 +168,12 @@ pub fn run() {
             developer::dev_docker_action,
             developer::dev_docker_logs,
             developer::dev_databases,
+            terminal::pty_shells,
+            terminal::pty_open,
+            terminal::pty_write,
+            terminal::pty_resize,
+            terminal::pty_close,
+            terminal::pty_cwd,
             commands::trash_list,
             commands::trash_restore,
             commands::trash_delete,

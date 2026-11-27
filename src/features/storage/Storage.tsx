@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Eject, FolderOpen, Gauge, HardDrive, HeartPulse, RefreshCw, Trash2, Usb } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
-import { Button, cx, Empty, KV, Meter, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, cx, KV, Meter, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
@@ -79,7 +79,7 @@ function Drives() {
       .catch((e) => setError(errorMessage(e)));
 
   if (error && !drives) return <Notice tone="warn">{error}</Notice>;
-  if (!drives) return <Empty>Reading drives…</Empty>;
+  if (!drives) return <Skeleton variant="panels" count={2} />;
 
   return (
     <div className="space-y-3">

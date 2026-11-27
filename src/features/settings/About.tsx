@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { CheckCircle2, CircleDashed, RefreshCw } from "lucide-react";
-import { Button, KV, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, KV, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { isTauri } from "../../services/api";
 import { useUpdater } from "../../services/updater";
 import { useEnvironment } from "../../stores/environment";
@@ -44,6 +44,7 @@ export default function About() {
         </div>
       </Panel>
       {error && <Notice tone="warn">{error}</Notice>}
+      {!env && !error && isTauri && <Skeleton variant="panels" count={2} />}
       {env && (
         <>
           <Panel title="Detected environment">

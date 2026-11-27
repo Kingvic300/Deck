@@ -4,7 +4,7 @@ import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useEnvironment } from "../../stores/environment";
 import { useMetrics } from "../../stores/metrics";
-import { Button, cx, Notice } from "../../components/ui";
+import { Button, cx, Notice, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { Select } from "../../components/Select";
 import { bytes, duration, percent, rate } from "../../utils/format";
@@ -125,6 +125,11 @@ export default function Processes() {
           </div>
         )}
         <div className="min-h-0 flex-1 overflow-auto">
+          {!data && !error && (
+            <div className="px-4">
+              <Skeleton count={16} />
+            </div>
+          )}
           <table className="num w-full border-separate border-spacing-0">
             <thead className="sticky top-0 z-10 bg-bg text-meta text-fg-3">
               <tr>

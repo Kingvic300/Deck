@@ -3,7 +3,7 @@ import { MemoryStick } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useMetrics } from "../../stores/metrics";
-import { Button, Empty, KV, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, Empty, KV, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { bytes } from "../../utils/format";
 import type { MemoryModule } from "../../types/system";
 
@@ -12,7 +12,7 @@ export default function Hardware() {
   const m = useMetrics();
   const [modules, setModules] = useState<MemoryModule[] | string | null>(null);
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!hw) return <Empty>Reading hardware…</Empty>;
+  if (!hw) return <Skeleton variant="panels" count={6} />;
   return (
     <div>
       <PageHeader title="Hardware" subtitle="What is inside this machine, read from the kernel and standard tools." />

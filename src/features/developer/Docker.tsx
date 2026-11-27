@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pause, Play, RotateCw, ScrollText, Square, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { ConfirmDialog } from "../../components/dialog";
 
@@ -30,7 +30,7 @@ export default function Docker() {
   };
 
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Asking Docker…</Empty>;
+  if (!data) return <Skeleton variant="page" />;
   if (!data.available)
     return (
       <div className="max-w-3xl">

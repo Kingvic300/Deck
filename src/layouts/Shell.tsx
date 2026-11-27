@@ -1,3 +1,4 @@
+import { Skeleton } from "../components/ui";
 import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { Sidebar } from "../components/Sidebar";
 import { rememberRoute, TopBar } from "../components/TopBar";
@@ -47,12 +48,12 @@ export function Shell() {
           <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
             {mod.layout === "full" ? (
               <ModuleBoundary id={route}>
-                <Suspense fallback={null}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                <Suspense fallback={<div className="p-6"><Skeleton variant="page" /></div>}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
               </ModuleBoundary>
             ) : (
               <div className="px-6 py-6">
                 <ModuleBoundary id={route}>
-                  <Suspense fallback={<div className="text-fg-3">Loading…</div>}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                  <Suspense fallback={<Skeleton variant="page" />}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
                 </ModuleBoundary>
               </div>
             )}

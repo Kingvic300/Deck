@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyRound, RefreshCw } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, Empty, Notice, PageHeader, Readout } from "../../components/ui";
+import { Button, Notice, PageHeader, Readout, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes } from "../../utils/format";
 import type { CleanupCategory } from "../../types/system";
@@ -33,7 +33,7 @@ export default function Cleanup() {
           <Notice tone={msg.tone}>{msg.text}</Notice>
         </div>
       )}
-      {!data && loading && <Empty>Measuring caches…</Empty>}
+      {!data && loading && <Skeleton count={6} label="Measuring caches" />}
       {data && (
         <>
           <div className="mb-5">

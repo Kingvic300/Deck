@@ -7,7 +7,7 @@ import {
 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { useSettings } from "../../stores/settings";
-import { cx } from "../../components/ui";
+import { cx, Skeleton } from "../../components/ui";
 import { ConfirmDialog, PromptDialog } from "../../components/dialog";
 import { bytes, fmtDate } from "../../utils/format";
 import type { FileEntry, Listing } from "../../types/system";
@@ -385,6 +385,11 @@ export function Pane({
             setMenu({ x: e.clientX, y: e.clientY, items: backgroundMenu() });
           }}
         >
+          {!listing && loading && (
+            <div className="px-4">
+              <Skeleton count={14} />
+            </div>
+          )}
           {view === "list" ? (
             <table className="num w-full border-separate border-spacing-0">
               <thead className="sticky top-0 z-10 bg-bg text-meta text-fg-3">

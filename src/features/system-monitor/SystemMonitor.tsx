@@ -2,7 +2,7 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { Download } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { Button, cx, Empty, Meter, Notice, PageHeader, Readout } from "../../components/ui";
+import { Button, cx, Meter, Notice, PageHeader, Readout, Skeleton } from "../../components/ui";
 import { errorMessage, exportText } from "../../services/api";
 import { useMetrics, useMetricsHistory } from "../../stores/metrics";
 import { bytes, duration, mhz, percent, rate, ratio } from "../../utils/format";
@@ -229,7 +229,7 @@ export default function SystemMonitor() {
     return hist.map((h) => ({ t: Math.round((h.timestamp - t0) / 1000), ...(r.point(h) ?? {}) }));
   }, [hist, r]);
 
-  if (!m || !r) return <Empty>Waiting for the first sample…</Empty>;
+  if (!m || !r) return <Skeleton variant="page" label="Waiting for the first sample" />;
 
   return (
     <div className="flex flex-col gap-4">

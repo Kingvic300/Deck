@@ -2,7 +2,7 @@ import { useState } from "react";
 import { BatteryMedium, RefreshCw, Search } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader, Panel, Toggle } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import type { BtDevice } from "../../types/system";
 
@@ -23,7 +23,7 @@ export default function BluetoothPage() {
   };
 
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading Bluetooth…</Empty>;
+  if (!data) return <Skeleton variant="page" />;
   if (!data.available)
     return (
       <div className="max-w-3xl">

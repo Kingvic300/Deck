@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Copy, FolderOpen, KeyRound, Search, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, KV, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { fmtDate, timeAgo } from "../../utils/format";
 import type { Repo } from "../../types/system";
@@ -42,6 +42,7 @@ function Repos() {
           </Button>
           <span className="text-fg-3">{loading ? "Scanning your home folder…" : `${list.length} repositories`}</span>
         </div>
+        {loading && !data && <Skeleton count={10} label="Looking for Git repositories in your home folder" />}
         <table className="w-full">
           <tbody>
             {list.map((r) => (
@@ -123,7 +124,7 @@ function Ssh() {
   const [comment, setComment] = useState("");
   const [pass, setPass] = useState("");
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading ~/.ssh…</Empty>;
+  if (!data) return <Skeleton variant="panels" count={2} />;
   const [keys, hosts] = data;
   return (
     <div className="max-w-4xl space-y-4">
@@ -222,7 +223,7 @@ function Ssh() {
 function Config() {
   const { data, error } = usePoll(api.gitConfig, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading…</Empty>;
+  if (!data) return <Skeleton variant="panels" count={2} />;
   return (
     <div className="max-w-4xl space-y-4">
       <Panel title="Global Git configuration" meta="~/.gitconfig">

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { Button, Empty, KV, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, Empty, KV, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { api, errorMessage } from "../../services/api";
 import { useEnvironment } from "../../stores/environment";
 import type { Operation } from "../../types/system";
@@ -48,6 +48,7 @@ export default function Permissions() {
         }
       >
         {error && <Notice tone="warn">{error}</Notice>}
+        {!ops && !error && <Skeleton count={6} />}
         {ops && !ops.length && <Empty>No operations recorded yet.</Empty>}
         {ops && ops.length > 0 && (
           <table className="w-full text-meta">

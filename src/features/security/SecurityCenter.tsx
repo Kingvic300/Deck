@@ -3,7 +3,7 @@ import { AlertOctagon, AlertTriangle, CheckCircle2, ChevronRight, Info, RefreshC
 import { api, errorMessage, exportText } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { navigate } from "../../hooks/useRoute";
-import { Button, cx, Empty, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import type { Finding } from "../../types/system";
 
@@ -37,7 +37,7 @@ function Audit() {
   const [open, setOpen] = useState<Set<string>>(new Set());
   const [msg, setMsg] = useState<string | null>(null);
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Running checks (firewall, services, permissions, SUID files, logs, updates)…</Empty>;
+  if (!data) return <Skeleton label="Running checks: firewall, services, permissions, SUID files, logs and updates." showLabel />;
   const count = (s: Finding["severity"]) => data.filter((f) => f.severity === s).length;
   const report = () =>
     [`Deck security report — ${new Date().toLocaleString()}`, "", ...data.map((f) => [`[${SEV[f.severity].label}] ${f.title}`, ...(f.cause ? [`  Why: ${f.cause}`] : []), ...(f.recommendation ? [`  Do: ${f.recommendation}`] : []), ...f.evidence.map((e) => `  - ${e}`)].join("\n"))].join("\n");
@@ -136,7 +136,7 @@ function Ssh() {
     <div className="space-y-3">
       <Panel title="Keys allowed to log in as you" meta="~/.ssh/authorized_keys">
         {!data ? (
-          <Empty>Reading…</Empty>
+          <Skeleton count={3} />
         ) : data.length === 0 ? (
           <Empty>No authorized keys. Nobody can log in to this account with an SSH key.</Empty>
         ) : (
@@ -162,7 +162,7 @@ function AuthLog() {
   const { data, error, loading } = usePoll(api.authLog, { interval: null });
   const [q, setQ] = useState("");
   if (error) return <Notice>{error}</Notice>;
-  if (loading || data == null) return <Empty>Reading authentication log…</Empty>;
+  if (loading || data == null) return <Skeleton count={12} />;
   const lines = data.split("\n").filter((l) => l && (!q || l.toLowerCase().includes(q.toLowerCase())));
   const bad = /fail|invalid|incorrect|denied/i;
   return (
@@ -182,7 +182,7 @@ function AuthLog() {
 function AppPermissions() {
   const { data, error } = usePoll(api.flatpakPermissions, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading Flatpak permissions…</Empty>;
+  if (!data) return <Skeleton variant="panels" count={2} />;
   if (!data.length) return <Empty>No Flatpak apps installed. APT and Snap packages run without a per-app permission list Deck can show.</Empty>;
   return (
     <div className="space-y-3">

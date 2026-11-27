@@ -1,5 +1,5 @@
 import { useMemo, type ReactNode } from "react";
-import { Empty, KV, Meter, Readout } from "../../components/ui";
+import { Empty, KV, Meter, Readout, Skeleton } from "../../components/ui";
 import { useMetrics, useMetricsHistory } from "../../stores/metrics";
 import { useEnvironment } from "../../stores/environment";
 import { bytes, duration, mhz, percent, rate, ratio } from "../../utils/format";
@@ -12,7 +12,7 @@ const SECOND = "var(--chart-2)";
 export type WidgetDef = { id: string; title: string; meta?: (m: Metrics | null) => ReactNode; render: () => ReactNode };
 
 function Waiting() {
-  return <Empty>Waiting for the first sample…</Empty>;
+  return <Skeleton variant="readout" label="Waiting for the first sample" />;
 }
 
 /** "last 4 min" from the sample timestamps actually on screen. */

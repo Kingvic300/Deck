@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Download, Play, Search, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, KV, Notice, PageHeader, Toggle } from "../../components/ui";
+import { Button, cx, Empty, KV, Notice, PageHeader, Toggle, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
@@ -76,6 +76,7 @@ function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
         <Filter value={q} onChange={setQ} placeholder="Find an app" />
         <span className="text-fg-3">{list.length} apps</span>
       </div>
+      {!data && <Skeleton variant="cards" />}
       <ul className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))" }}>
         {list.map((a) => (
           <li key={a.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
@@ -142,6 +143,7 @@ function InstalledTab({ onMsg }: { onMsg: (m: Msg) => void }) {
           <Select label="Sort" value={sort} onChange={setSort} options={[{ value: "name", label: "Sort by name" }, { value: "size", label: "Sort by size" }]} />
           <span className="text-fg-3">{loading ? "Loading…" : `${list.length} shown`}</span>
         </div>
+        {loading && !data && <Skeleton count={12} />}
         {all == null && !loading && <Empty>{SOURCE_LABEL[source]} is not installed on this system.</Empty>}
         <table className="num w-full">
           <tbody>
@@ -309,7 +311,7 @@ function Orphans({ onMsg }: { onMsg: (m: Msg) => void }) {
   return (
     <div className="max-w-3xl">
       <p className="mb-3 text-fg-2">Packages installed as dependencies that nothing needs any more, as reported by `apt-get autoremove`.</p>
-      {loading && <Empty>Checking…</Empty>}
+      {loading && <Skeleton count={6} />}
       {data && data.length === 0 && <Empty>No unused dependencies.</Empty>}
       {data && data.length > 0 && (
         <>
@@ -345,7 +347,7 @@ function Orphans({ onMsg }: { onMsg: (m: Msg) => void }) {
 function History() {
   const { data, error } = usePoll(api.pkgHistory, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading /var/log/apt/history.log…</Empty>;
+  if (!data) return <Skeleton />;
   if (!data.length) return <Empty>No APT history on this system.</Empty>;
   return (
     <ul className="divide-y divide-line-soft rounded-md border border-line bg-surface">
@@ -367,7 +369,7 @@ function History() {
 function Repos() {
   const { data, error } = usePoll(api.repositories, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading sources…</Empty>;
+  if (!data) return <Skeleton count={6} />;
   return (
     <div>
       <p className="mb-3 text-fg-2">Where packages come from. To change them, edit the files below with administrator rights.</p>

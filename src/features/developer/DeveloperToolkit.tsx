@@ -2,7 +2,7 @@ import { useState } from "react";
 import { ExternalLink, FolderOpen, Square, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes } from "../../utils/format";
 import type { LocalServer } from "../../types/system";
@@ -100,7 +100,7 @@ export default function DeveloperToolkit() {
             )}
           </>
         ) : (
-          <Empty>Checking database services…</Empty>
+          <Skeleton count={4} />
         )}
       </Panel>
 

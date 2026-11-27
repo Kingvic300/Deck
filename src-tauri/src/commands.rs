@@ -22,6 +22,9 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("sidebarCollapsed", |v| v.as_array().is_some_and(|a| a.len() <= 64 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
     ("filesShowHidden", Value::is_boolean),
     ("sidebarRail", Value::is_boolean),
+    ("terminalFontSize", |v| v.as_u64().is_some_and(|n| (9..=28).contains(&n))),
+    ("terminalTheme", |v| matches!(v.as_str(), Some("deck" | "light" | "solarized" | "contrast"))),
+    ("terminalShell", |v| v.as_str().is_some_and(|s| s.starts_with('/') && s.len() < 200)),
     ("filesView", |v| matches!(v.as_str(), Some("list" | "grid"))),
     ("dashboardWidgets", |v| v.as_array().is_some_and(|a| a.len() <= 64 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
 ];
@@ -61,7 +64,7 @@ pub fn settings_set(key: String, value: Value, db: State<Db>, monitor: State<Arc
     }
     db.set_setting(&key, &value)?;
     // Layout tweaks are noise in the history; record only settings that change behavior.
-    if !matches!(key.as_str(), "sidebarCollapsed" | "sidebarRail" | "dashboardWidgets" | "filesShowHidden" | "filesView") {
+    if !matches!(key.as_str(), "sidebarCollapsed" | "sidebarRail" | "terminalFontSize" | "terminalTheme" | "terminalShell" | "dashboardWidgets" | "filesShowHidden" | "filesView") {
         db.log("settings", "change", Some(&key), "ok", Some(&value.to_string()))?;
     }
     match key.as_str() {

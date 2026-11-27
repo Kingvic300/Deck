@@ -2,7 +2,7 @@ import { useState } from "react";
 import { KeyRound, Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, Empty, Notice, PageHeader, Panel, Toggle } from "../../components/ui";
+import { Button, Empty, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
 import { Sockets } from "../network/Network";
@@ -40,7 +40,7 @@ export default function Firewall() {
       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading firewall…</Empty>;
+  if (!data) return <Skeleton variant="page" />;
   if (!data.ufwInstalled)
     return (
       <div className="max-w-3xl space-y-3">

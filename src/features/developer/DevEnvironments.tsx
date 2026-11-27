@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, CircleDashed, Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader, Panel } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 
 type Tab = "toolchains" | "path" | "env" | "venvs";
@@ -24,7 +24,7 @@ export default function DevEnvironments() {
 function Toolchains() {
   const { data, error } = usePoll(api.toolchains, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Asking each tool for its version…</Empty>;
+  if (!data) return <Skeleton variant="panels" count={6} label="Asking each tool for its version" />;
   const groups = [...new Set(data.map((t) => t.group))];
   return (
     <div className="gap-3 lg:columns-2">
@@ -52,7 +52,7 @@ function Toolchains() {
 function PathTab() {
   const { data, error } = usePoll(api.env, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading…</Empty>;
+  if (!data) return <Skeleton count={8} />;
   return (
     <div className="max-w-4xl">
       <p className="mb-3 text-fg-2">Folders searched for programs, in order. The first match wins. This is Deck’s PATH, which comes from your login session.</p>
@@ -79,7 +79,7 @@ function EnvTab() {
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
   const vars = useMemo(() => (data?.variables ?? []).filter(([k, v]) => !q || k.toLowerCase().includes(q.toLowerCase()) || v.toLowerCase().includes(q.toLowerCase())), [data, q]);
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading…</Empty>;
+  if (!data) return <Skeleton count={8} />;
   const save = (k: string, v: string | null) =>
     api
       .setEnv(k, v)
@@ -142,7 +142,7 @@ function EnvTab() {
 function Venvs() {
   const { data, error } = usePoll(api.venvs, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Looking for virtual environments in your projects…</Empty>;
+  if (!data) return <Skeleton count={5} label="Looking for virtual environments in your projects" showLabel />;
   if (!data.length) return <Empty>No Python virtual environments (.venv, venv or env folders with pyvenv.cfg) found.</Empty>;
   return (
     <table className="w-full max-w-4xl">

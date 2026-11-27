@@ -3,7 +3,7 @@ import { Globe, Lock, RefreshCw, Wifi, WifiOff } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useMetrics } from "../../stores/metrics";
-import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Toggle } from "../../components/ui";
+import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { bytes, rate } from "../../utils/format";
 import type { Socket } from "../../types/system";
@@ -26,7 +26,7 @@ export default function Network() {
       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   if (error && !data) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Reading network configuration…</Empty>;
+  if (!data) return <Skeleton variant="page" />;
 
   const active = data.wifi.find((w) => w.active);
   const physical = data.interfaces.filter((i) => i.kind !== "Loopback" && !i.kind.startsWith("Virtual"));

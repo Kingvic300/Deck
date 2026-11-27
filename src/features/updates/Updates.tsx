@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Download, RefreshCw, Search, ShieldAlert } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader, Readout } from "../../components/ui";
+import { Button, cx, Empty, Notice, PageHeader, Readout, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { duration } from "../../utils/format";
 import type { Update } from "../../types/system";
@@ -71,7 +71,7 @@ export default function Updates() {
           <Notice tone={msg.tone}>{msg.text}</Notice>
         </div>
       )}
-      {loading && !data && <Empty>Reading pending updates…</Empty>}
+      {loading && !data && <Skeleton label="Reading pending updates…" />}
       {data && (
         <>
           <div className="mb-4 flex items-end gap-10">

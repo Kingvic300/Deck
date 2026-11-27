@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { Play, RotateCw, Search, Square, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, PageHeader } from "../../components/ui";
+import { Button, cx, Notice, PageHeader, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { fmtDate } from "../../utils/format";
@@ -99,6 +99,7 @@ function ServiceList() {
           </div>
         )}
         {error && <Notice tone="warn">{error}</Notice>}
+        {loading && !data && <Skeleton count={12} />}
         <table className="w-full">
           <tbody>
             {list.map((s) => (
@@ -181,7 +182,7 @@ function ServicePanel({ s, busy, onAct, onClose }: { s: Service; busy: boolean; 
           </div>
         </div>
       ) : (
-        <Empty>Loading details…</Empty>
+        <Skeleton count={6} />
       )}
     </aside>
   );
@@ -190,7 +191,7 @@ function ServicePanel({ s, busy, onAct, onClose }: { s: Service; busy: boolean; 
 function Timers() {
   const { data, error } = usePoll(() => api.timers(false), { interval: 30000 });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (!data) return <Empty>Loading timers…</Empty>;
+  if (!data) return <Skeleton />;
   return (
     <table className="num w-full">
       <thead className="text-meta text-fg-3">
@@ -218,7 +219,7 @@ function Timers() {
 function BootTab() {
   const { data, error, loading } = usePoll(api.boot, { interval: null });
   if (error) return <Notice tone="warn">{error}</Notice>;
-  if (loading || !data) return <Empty>Analyzing the last boot (systemd-analyze)…</Empty>;
+  if (loading || !data) return <Skeleton label="Analyzing the last boot with systemd-analyze. This takes a few seconds." showLabel />;
   const max = Math.max(1, ...data.blame.map(([, s]) => s));
   const slow = data.blame.filter(([, s]) => s >= 5);
   return (
