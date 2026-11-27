@@ -520,3 +520,88 @@ export interface PowerInfo {
   screen: ScreenTimeouts | null;
   desktop: string;
 }
+
+export interface NetInterface {
+  name: string;
+  kind: string;
+  state: string;
+  mac: string | null;
+  mtu: number;
+  addresses: string[];
+  speedMbps: number | null;
+  rxBytes: number;
+  txBytes: number;
+  rxErrors: number;
+  txErrors: number;
+  driver: string | null;
+}
+export interface NetOverview {
+  interfaces: NetInterface[];
+  gateway: string | null;
+  gatewayDevice: string | null;
+  dns: string[];
+  hostname: string | null;
+  wifi: { active: boolean; ssid: string; signal: number; security: string; channel: string; rate: string; bssid: string }[];
+  connections: { name: string; kind: string; device: string | null; active: boolean; vpn: boolean }[];
+  neighbours: { ip: string; mac: string | null; device: string; state: string }[];
+  wifiEnabled: boolean | null;
+  networkManager: boolean;
+}
+export interface Check {
+  name: string;
+  ok: boolean;
+  detail: string;
+}
+export interface Speed {
+  downloadBps: number;
+  uploadBps: number;
+  latencyMs: number | null;
+}
+export interface BtDevice {
+  mac: string;
+  name: string;
+  paired: boolean;
+  connected: boolean;
+  trusted: boolean;
+  icon: string | null;
+  battery: number | null;
+}
+export interface Bluetooth {
+  available: boolean;
+  controller: string | null;
+  powered: boolean;
+  discoverable: boolean;
+  devices: BtDevice[];
+}
+
+export interface Firewall {
+  ufwInstalled: boolean;
+  enabled: boolean | null;
+  otherTools: string[];
+}
+export interface Finding {
+  id: string;
+  title: string;
+  severity: "issue" | "risk" | "info" | "ok";
+  evidence: string[];
+  cause: string | null;
+  recommendation: string | null;
+}
+export interface AuthorizedKey {
+  kind: string;
+  comment: string;
+  fingerprint: string | null;
+}
+export interface HistoryFile {
+  id: string;
+  label: string;
+  path: string;
+  size: number;
+  entries: number;
+}
+export interface DeviceUse {
+  device: string;
+  kind: "camera" | "microphone";
+  pid: number;
+  process: string;
+}

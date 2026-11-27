@@ -11,6 +11,7 @@ mod network;
 mod packages;
 mod power;
 mod processes;
+mod security;
 mod services;
 mod sockets;
 mod storage;
@@ -139,6 +140,17 @@ pub fn run() {
             network::net_speed_test,
             network::bt_status,
             network::bt_action,
+            security::sec_firewall,
+            security::sec_ufw_status,
+            security::sec_ufw_action,
+            security::sec_audit,
+            security::sec_authorized_keys,
+            security::sec_auth_log,
+            security::sec_flatpak_permissions,
+            security::privacy_history,
+            security::privacy_clear,
+            security::privacy_devices,
+            security::privacy_clear_deck_history,
             commands::trash_list,
             commands::trash_restore,
             commands::trash_delete,
@@ -185,6 +197,13 @@ mod live {
         show!("drives", crate::storage::drives().map(|v| v.len()));
         show!("cleanup", Ok::<_, String>(crate::cleanup::categories().len()));
         show!("sockets", Ok::<_, String>(crate::sockets::all().len()));
+        show!("net overview", crate::network::overview().map(|o| o.interfaces.len()));
+        show!("bluetooth", crate::network::bluetooth().map(|b| b.devices.len()));
+        let a = crate::security::audit();
+        show!("audit findings", Ok::<_, String>(a.len()));
+        for x in &a { println!("   [{}] {} ({} evidence)", x.severity, x.title, x.evidence.len()); }
+        show!("history files", Ok::<_, String>(crate::security::history_files().len()));
+        show!("devices in use", Ok::<_, String>(crate::security::devices_in_use().len()));
         println!("total {} ms", t.elapsed().as_millis());
         println!("{:?}", crate::power::info());
         println!("{:?}", crate::services::boot().map(|b| (b.summary, b.blame.into_iter().take(3).collect::<Vec<_>>())));

@@ -132,6 +132,11 @@ impl Db {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    pub fn clear_operations(&self) -> AppResult<()> {
+        self.0.lock().unwrap().execute("DELETE FROM operations", [])?;
+        Ok(())
+    }
+
     pub fn operations(&self, limit: u32) -> AppResult<Vec<Operation>> {
         let conn = self.0.lock().unwrap();
         let mut stmt = conn.prepare("SELECT id, at, module, action, target, outcome, detail FROM operations ORDER BY at DESC, id DESC LIMIT ?1")?;

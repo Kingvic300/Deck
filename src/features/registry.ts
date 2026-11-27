@@ -59,14 +59,14 @@ export const MODULES: Module[] = [
   { id: "power", label: "Power Manager", section: "System", icon: Power, status: "implemented", phase: 5, page: page(() => import("./power/Power")), keywords: ["battery", "suspend", "hibernate", "profile"], summary: "Battery health, power profiles, charging rate and thermal warnings.", needs: ["powerprofilesctl"] },
 
   // Network
-  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "planned", phase: 6, summary: "Interfaces, addresses, DNS, gateway, connections and listening ports.", needs: ["nmcli", "ip", "ss"] },
-  { id: "net-diagnostics", label: "Diagnostics", section: "Network", icon: Stethoscope, status: "planned", phase: 6, summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
-  { id: "bluetooth", label: "Bluetooth", section: "Network", icon: Bluetooth, status: "planned", phase: 6, summary: "Adapters and paired devices.", needs: ["bluetoothctl"] },
+  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "implemented", phase: 6, page: page(() => import("./network/Network")), keywords: ["wifi", "ip", "dns", "ports", "vpn", "ethernet"], summary: "Interfaces, addresses, DNS, gateway, connections and listening ports.", needs: ["nmcli", "ip", "ss"] },
+  { id: "net-diagnostics", label: "Diagnostics", section: "Network", icon: Stethoscope, status: "implemented", phase: 6, page: page(() => import("./network/Diagnostics")), keywords: ["ping", "traceroute", "dns", "speed test"], summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
+  { id: "bluetooth", label: "Bluetooth", section: "Network", icon: Bluetooth, status: "implemented", phase: 6, page: page(() => import("./network/BluetoothPage")), keywords: ["headphones", "pair"], summary: "Adapters and paired devices.", needs: ["bluetoothctl"] },
 
   // Security
-  { id: "security", label: "Security Center", section: "Security", icon: ShieldCheck, status: "planned", phase: 6, summary: "Permission audits, SUID files, SSH config, failed logins, Secure Boot and encryption status." },
-  { id: "firewall", label: "Firewall", section: "Security", icon: Shield, status: "planned", phase: 6, summary: "UFW status and rules.", needs: ["ufw", "pkexec"] },
-  { id: "privacy", label: "Privacy", section: "Security", icon: Eye, status: "planned", phase: 6, summary: "Recent-files history, clipboard data and app permissions." },
+  { id: "security", label: "Security Center", section: "Security", icon: ShieldCheck, status: "implemented", phase: 6, page: page(() => import("./security/SecurityCenter")), keywords: ["audit", "suid", "ssh", "hardening", "login"], summary: "Permission audits, SUID files, SSH config, failed logins, Secure Boot and encryption status." },
+  { id: "firewall", label: "Firewall", section: "Security", icon: Shield, status: "implemented", phase: 6, page: page(() => import("./security/Firewall")), keywords: ["ufw", "ports", "block"], summary: "UFW status and rules.", needs: ["ufw", "pkexec"] },
+  { id: "privacy", label: "Privacy", section: "Security", icon: Eye, status: "implemented", phase: 6, page: page(() => import("./security/Privacy")), keywords: ["camera", "microphone", "history", "recent files"], summary: "Recent-files history, clipboard data and app permissions." },
 
   // Developer
   { id: "developer", label: "Developer Toolkit", section: "Developer", icon: Code2, status: "planned", phase: 7, summary: "Localhost servers, port owners, project shortcuts and database services." },

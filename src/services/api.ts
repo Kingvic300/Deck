@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -109,6 +109,28 @@ export const api = {
   sleep: (kind: "suspend" | "hibernate") => call<void>("power_sleep", { kind }),
   setScreen: (timeouts: ScreenTimeouts) => call<void>("power_set_screen", { timeouts }),
   batteryHistory: (hours: number) => call<[number, number, string, number | null][]>("power_battery_history", { hours }),
+  netOverview: () => call<NetOverview>("net_overview"),
+  netConnection: (action: "up" | "down", name: string) => call<string>("net_connection", { action, name }),
+  netWifi: (on: boolean | null, rescan: boolean) => call<void>("net_wifi", { on, rescan }),
+  ping: (host: string, count: number) => call<string>("net_ping", { host, count }),
+  traceroute: (host: string) => call<string>("net_traceroute", { host }),
+  dns: (name: string, record: string) => call<string>("net_dns", { name, record }),
+  connectivity: () => call<Check[]>("net_connectivity"),
+  publicIp: () => call<string>("net_public_ip"),
+  speedTest: () => call<Speed>("net_speed_test"),
+  bluetooth: () => call<Bluetooth>("bt_status"),
+  btAction: (action: "power-on" | "power-off" | "scan" | "connect" | "disconnect" | "pair" | "remove", mac?: string) => call<string>("bt_action", { action, mac }),
+  firewall: () => call<Firewall>("sec_firewall"),
+  ufwStatus: () => call<string>("sec_ufw_status"),
+  ufwAction: (action: "enable" | "disable" | "allow" | "deny" | "limit" | "delete", opts: { port?: string; from?: string; number?: number } = {}) => call<string>("sec_ufw_action", { action, ...opts }),
+  audit: () => call<Finding[]>("sec_audit"),
+  authorizedKeys: () => call<AuthorizedKey[]>("sec_authorized_keys"),
+  authLog: () => call<string>("sec_auth_log"),
+  flatpakPermissions: () => call<[string, string][]>("sec_flatpak_permissions"),
+  privacyHistory: () => call<HistoryFile[]>("privacy_history"),
+  privacyClear: (id: string) => call<void>("privacy_clear", { id }),
+  privacyDevices: () => call<DeviceUse[]>("privacy_devices"),
+  clearDeckHistory: () => call<void>("privacy_clear_deck_history"),
   trashList: () => call<TrashEntry[]>("trash_list"),
   trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
   trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),
