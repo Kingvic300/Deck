@@ -310,6 +310,7 @@ mod live {
         show!("displays", Ok::<_, String>(d.outputs.iter().filter(|o| o.connected).count()));
         show!("wallpapers", Ok::<_, String>(crate::personalization::wallpapers().available.len()));
         show!("shortcuts", Ok::<_, String>(crate::personalization::shortcuts().len()));
+        show!("workspaces", crate::utilities::workspaces().map(|w| { for x in &w { println!("   ws {} {} {} windows", x.index, x.name, x.windows.len()); } w.len() }));
         show!("history files", Ok::<_, String>(crate::security::history_files().len()));
         show!("devices in use", Ok::<_, String>(crate::security::devices_in_use().len()));
         println!("total {} ms", t.elapsed().as_millis());

@@ -126,7 +126,7 @@ function ServicePanel({ s, busy, onAct, onClose }: { s: Service; busy: boolean; 
   const running = s.active === "active";
   const canToggle = s.enabled === "enabled" || s.enabled === "disabled";
   return (
-    <aside className="sticky top-0 flex max-h-[calc(100vh-8rem)] w-[30rem] shrink-0 flex-col self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
+    <aside className="sticky top-0 flex panel-tall w-120 shrink-0 flex-col self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-mono text-title font-semibold">{s.unit}</h2>

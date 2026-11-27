@@ -294,7 +294,7 @@ function Notes() {
     }, 600);
   };
   return (
-    <div className="flex h-[65vh] gap-4">
+    <div className="flex view-tall gap-4">
       <div className="flex w-64 shrink-0 flex-col rounded-md border border-line bg-surface">
         <div className="border-b border-line p-2">
           <Button className="w-full justify-center" onClick={() => api.saveNote(null, "Untitled", "").then((id) => { refresh(); setSel(id); })}>
@@ -417,8 +417,8 @@ function Timer() {
 }
 
 function Workspaces() {
-  const { data, error, refresh } = usePoll(api.workspaces, { interval: 3000 });
-  if (error) return <Notice>{error.includes("wmctrl") ? "Workspace overview needs wmctrl: sudo apt install wmctrl" : error}</Notice>;
+  const { data, error, refresh } = usePoll(api.workspaces, { interval: 10000 });
+  if (error) return <Notice>{error}</Notice>;
   if (!data) return <Skeleton variant="panels" count={4} />;
   return (
     <div className="grid gap-3 md:grid-cols-2">

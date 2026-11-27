@@ -21,18 +21,23 @@ and more modules on the way. Built with Tauri 2, Rust and React.
 
 </div>
 
-## What works today
+## What it does
 
-| Module | What you can do |
+| Section | Modules |
 | :-- | :-- |
-| **Dashboard** | CPU usage per thread, frequency, governor, load and temperature; memory, swap and pressure (PSI); free space per filesystem; disk throughput, latency and busy time; network rates per interface; every hwmon temperature and fan; battery charge, power draw, health and cycles. Rearrange, resize and hide blocks. |
-| **File Manager** | Browse the whole filesystem, open files with your default apps, create files and folders, rename, copy, cut and paste, move to Trash, list and grid views, sorting, filter, hidden files, properties with permissions, owner, inode and links. |
-| **Trash** | The FreeDesktop trash shared with Thunar, Nautilus and Dolphin: restore, delete permanently, empty. |
-| **Command Center** | `Ctrl+Space` (or `Ctrl+K`) to jump to any module or run an action. |
-| **Settings** | Dark, light or system theme, accent color, monitoring interval, background monitoring, automatic updates, operation history, and a list of every module with its status. |
+| **Overview** | Dashboard with live CPU, memory, disks, network, sensors, battery, GPU, processes, services, updates and health; Command Center (`Ctrl+Space`) that searches apps, files, processes, ports, packages and settings |
+| **Files** | File manager with tabs, dual pane, drag and drop, previews, archives and checksums; Trash; File Search; Storage Manager with SMART health, treemap, large and duplicate files |
+| **Performance** | System Monitor with history charts; Processes with tree, open files, connections and signals; Hardware inventory |
+| **System** | Applications (APT, Flatpak, Snap, AppImage); Services and boot time; Startup programs and cron; Updates; Power profiles and battery health |
+| **Network** | Interfaces, Wi-Fi, ports and connections; Diagnostics (ping, traceroute, DNS, speed test); Bluetooth |
+| **Security** | Audit that separates confirmed issues from potential risks, with evidence; UFW firewall; Privacy (camera and microphone use, history files) |
+| **Developer** | Local servers and databases; Docker; Git and SSH keys; toolchains, PATH and environment variables |
+| **Maintenance** | Cleanup; Backup with restic, BorgBackup and Timeshift; Logs with live streaming; Diagnostics and reports |
+| **Personalization** | Themes, fonts and wallpaper; displays; keyboard, windows, screen lock and shortcuts (XFCE and GNOME) |
+| **Utilities** | Real PTY terminal; clipboard history; screenshots and recording; calculator, units, colors, QR codes, notes, focus timer; Automation rules |
 
-Modules that are not built yet show what they will use on your system and how to install any
-missing tool. Nothing pretends to work. See [docs/FEATURES.md](docs/FEATURES.md).
+Every module states what it needs and how to install missing tools. Status per feature, including
+what was verified on real hardware and what was not, is in [docs/FEATURES.md](docs/FEATURES.md).
 
 ## Installing
 
@@ -76,8 +81,9 @@ npm run tauri dev
 | :-- | :-- |
 | `npm run tauri dev` | Run the app with hot reload |
 | `npm run typecheck` | Type-check the frontend |
+| `npm test` | Frontend unit tests (Vitest) |
 | `cargo test --manifest-path src-tauri/Cargo.toml` | Backend unit tests |
-| `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored` | Also run tests that touch your real Trash |
+| `cargo test --manifest-path src-tauri/Cargo.toml -- --ignored --nocapture` | Also run tests that touch your real Trash and read every system source on this machine |
 | `npm run tauri build` | Build `.deb`, `.AppImage` and `.rpm` locally |
 
 ### Project layout

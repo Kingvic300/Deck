@@ -38,7 +38,7 @@ export default function CommandCenter() {
       </Panel>
       <div className="mt-4">
         <Notice>
-          Today it opens modules and switches the theme. File, application, package, process and port search are added as those modules ship (roadmap phase 9).
+          One box searches modules, actions, installed apps, files and folders in your home, running processes, listening ports, installed packages and your automation rules. Start with / for files only, : for ports, @ for processes or &gt; for actions. Actions that change something ask for a second Enter.
         </Notice>
       </div>
     </div>

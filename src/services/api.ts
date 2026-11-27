@@ -33,6 +33,7 @@ export type Settings = {
   sidebarRail: boolean;
   desktopNotifications: boolean;
   clipboardHistory: boolean;
+  disabledModules: string[];
   terminalFontSize: number;
   terminalTheme: "deck" | "light" | "solarized" | "contrast";
   terminalShell: string;

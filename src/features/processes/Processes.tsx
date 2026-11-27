@@ -230,7 +230,7 @@ function ProcessPanel({
   const started = p.startTime ? Date.now() / 1000 - p.startTime : null;
 
   return (
-    <aside className="flex w-[26rem] shrink-0 flex-col overflow-y-auto border-l border-line p-4">
+    <aside className="flex w-104 shrink-0 flex-col overflow-y-auto border-l border-line p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-title font-semibold">{p.name}</h2>

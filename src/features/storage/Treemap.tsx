@@ -114,7 +114,7 @@ export function Treemap({ initial, places }: { initial: string; places: Place[] 
         )}
       </div>
       {error && <Notice tone="warn">{error}</Notice>}
-      <div ref={box} className="relative h-[60vh] min-h-80 overflow-hidden rounded-md border border-line bg-surface">
+      <div ref={box} className="relative view-tall min-h-80 overflow-hidden rounded-md border border-line bg-surface">
         {!data && !busy && (
           <div className="p-4">
             <Empty>Pick a folder and press Scan. Each box is a file or folder, sized by how much space it uses.</Empty>

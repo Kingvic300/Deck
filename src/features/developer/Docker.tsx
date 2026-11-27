@@ -193,7 +193,7 @@ export default function Docker() {
 
       {logs && (
         <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onMouseDown={() => setLogs(null)}>
-          <div className="flex max-h-[80vh] w-[min(1000px,92vw)] flex-col rounded-lg border border-line-strong bg-surface" onMouseDown={(e) => e.stopPropagation()}>
+          <div className="flex max-h-4/5 w-5xl max-w-full flex-col rounded-lg border border-line-strong bg-surface" onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex items-center border-b border-line px-4 py-2.5">
               <span className="font-semibold">Logs: {logs.name}</span>
               <span className="ml-2 text-meta text-fg-3">last 300 lines</span>

@@ -141,7 +141,7 @@ export function Select<T extends string | number>({
             tabIndex={-1}
             onKeyDown={onKey}
             style={{ left: pos.left, top: pos.top, minWidth: pos.width }}
-            className="fixed z-[60] max-h-80 max-w-[28rem] overflow-y-auto rounded-md border border-line-strong bg-surface p-1 shadow-xl shadow-black/40"
+            className="fixed z-60 max-h-80 max-w-md overflow-y-auto rounded-md border border-line-strong bg-surface p-1 shadow-xl shadow-black/40"
           >
             {options.map((o, i) => {
               const selected = o.value === value;

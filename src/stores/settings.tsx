@@ -11,6 +11,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarRail: false,
   desktopNotifications: true,
   clipboardHistory: false,
+  disabledModules: [],
   terminalFontSize: 13,
   terminalTheme: "deck",
   terminalShell: "",

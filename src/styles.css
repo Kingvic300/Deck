@@ -128,6 +128,15 @@ code {
   }
 }
 
+/* Side panels that stay visible while the list beside them scrolls. */
+@utility panel-tall {
+  max-height: calc(100vh - 9rem);
+}
+/* Work areas that fill most of the window (notes, treemap). */
+@utility view-tall {
+  height: 64vh;
+}
+
 /* Full-width block inside a multi-column (masonry) layout. */
 .span-all {
   column-span: all;

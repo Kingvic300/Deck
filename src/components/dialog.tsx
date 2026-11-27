@@ -10,7 +10,7 @@ function Modal({ title, children, onClose }: { title: string; children: ReactNod
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-[440px] max-w-[92vw] rounded-lg border border-line-strong bg-surface p-5 shadow-2xl shadow-black/50" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="w-md max-w-full rounded-lg border border-line-strong bg-surface p-5 shadow-2xl shadow-black/50" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="mb-2 text-title font-semibold">{title}</h2>
         {children}
       </div>

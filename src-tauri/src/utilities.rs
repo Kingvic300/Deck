@@ -352,7 +352,40 @@ pub struct Workspace {
     pub windows: Vec<(String, String)>,
 }
 
+/// Workspaces and their windows. Uses wmctrl when installed, otherwise xdotool and xprop,
+/// which most X11 desktops already have.
 pub fn workspaces() -> AppResult<Vec<Workspace>> {
+    if crate::environment::which("wmctrl").is_some() {
+        return workspaces_wmctrl();
+    }
+    if crate::environment::which("xdotool").is_none() {
+        return Err(AppError::Unsupported("Workspace overview needs wmctrl or xdotool: sudo apt install wmctrl".into()));
+    }
+    let count: u32 = exec::run_ok("xdotool", &["get_num_desktops"], exec::SHORT)?.trim().parse().unwrap_or(1);
+    let current: u32 = exec::run_ok("xdotool", &["get_desktop"], exec::SHORT)?.trim().parse().unwrap_or(0);
+    // _NET_DESKTOP_NAMES(UTF8_STRING) = "1", "2", "3"
+    let names: Vec<String> = exec::run_ok("xprop", &["-root", "_NET_DESKTOP_NAMES"], exec::SHORT)
+        .ok()
+        .and_then(|o| o.split_once('=').map(|(_, v)| v.split(',').map(|x| x.trim().trim_matches('"').to_string()).collect()))
+        .unwrap_or_default();
+    Ok((0..count)
+        .map(|i| {
+            let ids = exec::run("xdotool", &["search", "--desktop", &i.to_string(), "--onlyvisible", "--name", "."], exec::SHORT).map(|o| o.stdout).unwrap_or_default();
+            let windows = ids
+                .lines()
+                .filter_map(|id| {
+                    let title = exec::run_ok("xdotool", &["getwindowname", id.trim()], exec::SHORT).ok()?.trim().to_string();
+                    let hex = format!("{:#x}", id.trim().parse::<u64>().ok()?);
+                    // Panels and desktop backgrounds have no useful title.
+                    (!title.is_empty() && title != "Desktop" && !title.starts_with("xfce4-panel")).then_some((hex, title))
+                })
+                .collect();
+            Workspace { index: i, current: i == current, name: names.get(i as usize).filter(|n| !n.is_empty()).cloned().unwrap_or_else(|| (i + 1).to_string()), windows }
+        })
+        .collect())
+}
+
+fn workspaces_wmctrl() -> AppResult<Vec<Workspace>> {
     let desks = exec::run_ok("wmctrl", &["-d"], exec::SHORT)?;
     let wins = exec::run_ok("wmctrl", &["-l"], exec::SHORT).unwrap_or_default();
     Ok(desks
@@ -499,9 +532,18 @@ pub async fn workspaces_list() -> AppResult<Vec<Workspace>> {
 
 #[tauri::command]
 pub fn workspace_switch(index: Option<u32>, window: Option<String>) -> AppResult<()> {
+    let wmctrl = crate::environment::which("wmctrl").is_some();
     match (index, window) {
-        (Some(i), _) => exec::run_ok("wmctrl", &["-s", &i.to_string()], exec::SHORT).map(|_| ()),
-        (_, Some(w)) if w.starts_with("0x") && w.len() < 20 && w[2..].chars().all(|c| c.is_ascii_hexdigit()) => exec::run_ok("wmctrl", &["-ia", &w], exec::SHORT).map(|_| ()),
+        (Some(i), _) if wmctrl => exec::run_ok("wmctrl", &["-s", &i.to_string()], exec::SHORT).map(|_| ()),
+        (Some(i), _) => exec::run_ok("xdotool", &["set_desktop", &i.to_string()], exec::SHORT).map(|_| ()),
+        (_, Some(w)) if w.starts_with("0x") && w.len() < 20 && w[2..].chars().all(|c| c.is_ascii_hexdigit()) => {
+            if wmctrl {
+                exec::run_ok("wmctrl", &["-ia", &w], exec::SHORT).map(|_| ())
+            } else {
+                let id = u64::from_str_radix(&w[2..], 16).map_err(|_| AppError::InvalidInput("bad window id".into()))?.to_string();
+                exec::run_ok("xdotool", &["windowactivate", &id], exec::SHORT).map(|_| ())
+            }
+        }
         _ => Err(AppError::InvalidInput("nothing to switch to".into())),
     }
 }

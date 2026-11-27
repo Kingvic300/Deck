@@ -24,6 +24,7 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("sidebarRail", Value::is_boolean),
     ("desktopNotifications", Value::is_boolean),
     ("clipboardHistory", Value::is_boolean),
+    ("disabledModules", |v| v.as_array().is_some_and(|a| a.len() <= 80 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
     ("terminalFontSize", |v| v.as_u64().is_some_and(|n| (9..=28).contains(&n))),
     ("terminalTheme", |v| matches!(v.as_str(), Some("deck" | "light" | "solarized" | "contrast"))),
     ("terminalShell", |v| v.as_str().is_some_and(|s| s.starts_with('/') && s.len() < 200)),

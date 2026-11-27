@@ -231,7 +231,7 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
       onClick={() => onChange(!checked)}
       className={cx("relative h-5 w-9 shrink-0 rounded-full transition-colors", checked ? "bg-accent" : "bg-line-strong")}
     >
-      <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", checked ? "left-[18px]" : "left-0.5")} />
+      <span className={cx("absolute top-0.5 size-4 rounded-full bg-white shadow transition-[left]", checked ? "left-4.5" : "left-0.5")} />
     </button>
   );
 }

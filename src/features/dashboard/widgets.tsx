@@ -1,5 +1,9 @@
 import { useMemo, type ReactNode } from "react";
-import { Empty, KV, Meter, Readout, Skeleton } from "../../components/ui";
+import { cx, Empty, KV, Meter, Readout, Skeleton } from "../../components/ui";
+import { api } from "../../services/api";
+import { usePoll } from "../../hooks/usePoll";
+import { navigate } from "../../hooks/useRoute";
+import { timeAgo } from "../../utils/format";
 import { useMetrics, useMetricsHistory } from "../../stores/metrics";
 import { useEnvironment } from "../../stores/environment";
 import { bytes, duration, mhz, percent, rate, ratio } from "../../utils/format";
@@ -286,6 +290,129 @@ function SystemWidget() {
   );
 }
 
+
+function GpuWidget() {
+  const m = useMetrics();
+  if (!m) return <Waiting />;
+  if (!m.gpus.length) return <Empty>No GPU found in /sys/class/drm.</Empty>;
+  return (
+    <div className="space-y-3">
+      {m.gpus.map((g) => (
+        <div key={g.card}>
+          <div className="mb-1 truncate font-medium" title={g.name}>
+            {g.name}
+          </div>
+          <Line label="Driver" value={g.driver ?? "Unknown"} />
+          {g.busyPercent != null && <Line label="Busy" value={percent(g.busyPercent)} />}
+          {g.freqMhz != null && <Line label="Frequency" value={`${mhz(g.freqMhz)}${g.maxFreqMhz ? ` of ${mhz(g.maxFreqMhz)}` : ""}`} />}
+          {g.vramTotal != null && <Line label="Video memory" value={`${bytes(g.vramUsed ?? 0)} of ${bytes(g.vramTotal)}`} />}
+          {g.temperature != null && <Line label="Temperature" value={`${g.temperature.toFixed(0)} °C`} />}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function TopProcesses() {
+  const m = useMetrics();
+  const { data } = usePoll(api.processes, { interval: "monitor" });
+  if (!data) return <Skeleton count={5} />;
+  const n = m?.cpu.cores.length || 1;
+  const top = [...data].sort((a, b) => b.cpu - a.cpu).slice(0, 6);
+  return (
+    <div>
+      <table className="num w-full">
+        <tbody>
+          {top.map((p) => (
+            <tr key={p.pid} className="border-t border-line-soft first:border-0">
+              <td className="truncate py-1.5">{p.name}</td>
+              <td className="w-16 text-right font-mono text-meta">{percent(p.cpu / n, 1)}</td>
+              <td className="w-20 text-right font-mono text-meta text-fg-2">{bytes(p.memory)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <button type="button" onClick={() => navigate("processes")} className="mt-2 text-meta text-accent hover:underline">
+        All {data.length} processes
+      </button>
+    </div>
+  );
+}
+
+function RecentFiles() {
+  const { data } = usePoll(api.recentFiles, { interval: 60000 });
+  if (!data) return <Skeleton count={5} />;
+  if (!data.length) return <Empty>No recently used files are recorded.</Empty>;
+  return (
+    <ul className="space-y-0.5">
+      {data.slice(0, 7).map(([p, at]) => (
+        <li key={p}>
+          <button type="button" onClick={() => api.open(p)} className="flex w-full items-baseline gap-3 rounded px-1 py-1 text-left hover:bg-hover">
+            <span className="flex-1 truncate">{p.split("/").pop()}</span>
+            <span className="shrink-0 text-meta text-fg-3">{timeAgo(at)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ServicesWidget() {
+  const { data } = usePoll(() => api.services(false), { interval: 60000 });
+  if (!data) return <Skeleton count={3} />;
+  const running = data.filter((s) => s.sub === "running").length;
+  const failed = data.filter((s) => s.active === "failed");
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-8">
+        <Readout value={running} label="running" />
+        <Readout value={failed.length} label="failed" tone={failed.length ? "bad" : undefined} />
+      </div>
+      {failed.length > 0 && <div className="font-mono text-meta text-bad">{failed.map((f) => f.unit).join(", ")}</div>}
+      <button type="button" onClick={() => navigate("services")} className="text-meta text-accent hover:underline">
+        Open Services
+      </button>
+    </div>
+  );
+}
+
+function UpdatesWidget() {
+  // Listing updates takes a few seconds, so this refreshes every 30 minutes.
+  const { data } = usePoll(api.updates, { interval: 30 * 60000 });
+  if (!data) return <Skeleton count={2} />;
+  const sec = data.updates.filter((u) => u.security).length;
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-8">
+        <Readout value={data.updates.length} label="available" tone={data.updates.length > 100 ? "warn" : undefined} />
+        <Readout value={sec} label="security" tone={sec ? "warn" : undefined} />
+      </div>
+      <button type="button" onClick={() => navigate("updates")} className="text-meta text-accent hover:underline">
+        Review updates
+      </button>
+    </div>
+  );
+}
+
+function HealthWidget() {
+  const { data } = usePoll(api.health, { interval: 5 * 60000 });
+  if (!data) return <Skeleton count={4} />;
+  const bad = data.filter((f) => f.severity === "critical" || f.severity === "warning");
+  return (
+    <div className="space-y-1.5">
+      {bad.length === 0 ? <p className="text-ok">Everything checked looks healthy.</p> : bad.map((f) => (
+        <div key={f.id} className={cx("flex items-baseline gap-2", f.severity === "critical" ? "text-bad" : "text-warn")}>
+          <span className="size-1.5 shrink-0 self-center rounded-full bg-current" />
+          <span>{f.title}</span>
+        </div>
+      ))}
+      <button type="button" onClick={() => navigate("diagnostics")} className="text-meta text-accent hover:underline">
+        Details in Diagnostics
+      </button>
+    </div>
+  );
+}
+
 export const WIDGETS: WidgetDef[] = [
   { id: "cpu", title: "CPU", meta: (m) => m?.cpu.model, render: () => <CpuWidget /> },
   { id: "memory", title: "Memory", render: () => <MemoryWidget /> },
@@ -295,4 +422,10 @@ export const WIDGETS: WidgetDef[] = [
   { id: "sensors", title: "Sensors", render: () => <SensorsWidget /> },
   { id: "battery", title: "Battery", render: () => <BatteryWidget /> },
   { id: "system", title: "System", render: () => <SystemWidget /> },
+  { id: "health", title: "System health", render: () => <HealthWidget /> },
+  { id: "gpu", title: "Graphics", render: () => <GpuWidget /> },
+  { id: "processes", title: "Top processes", meta: () => "by CPU", render: () => <TopProcesses /> },
+  { id: "services", title: "Services", render: () => <ServicesWidget /> },
+  { id: "updates", title: "Updates", render: () => <UpdatesWidget /> },
+  { id: "recent", title: "Recent files", render: () => <RecentFiles /> },
 ];

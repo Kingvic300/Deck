@@ -38,7 +38,7 @@ const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
 export const MODULES: Module[] = [
   // Overview
   { id: "dashboard", label: "Dashboard", section: "Overview", icon: LayoutDashboard, status: "implemented", phase: 1, summary: "Live CPU, memory, storage, network, sensors and battery at a glance.", keywords: ["home", "overview"], page: page(() => import("./dashboard/Dashboard")) },
-  { id: "command-center", label: "Command Center", section: "Overview", icon: Command, status: "in-progress", phase: 9, summary: "Keyboard-driven palette (Ctrl+Space) to jump anywhere and run approved actions.", keywords: ["palette", "search", "launcher"], page: page(() => import("./command-center/CommandCenter")) },
+  { id: "command-center", label: "Command Center", section: "Overview", icon: Command, status: "implemented", phase: 9, summary: "Ctrl+Space: search apps, files, modules, processes, ports and packages, and run actions.", keywords: ["palette", "search", "launcher"], page: page(() => import("./command-center/CommandCenter")) },
 
   // Files
   { id: "files", label: "File Manager", section: "Files", icon: FolderOpen, status: "implemented", phase: 2, layout: "full", summary: "Tabs, dual pane, drag and drop, previews, archives, checksums and trash.", keywords: ["folder", "browse", "explorer"], needs: ["xdg-open"], page: page(() => import("./file-manager/FileManager")) },
@@ -112,3 +112,46 @@ export const STATUS_LABEL: Record<Status, string> = {
   verified: "Verified",
 };
 
+
+/**
+ * What each module may do on the system, shown in Settings → Plugins. Modules call only the
+ * narrow backend commands listed in src-tauri/src/lib.rs; none can run arbitrary code.
+ */
+export const PERMISSIONS: Record<string, string[]> = {
+  dashboard: ["Reads /proc and /sys"],
+  "command-center": ["Searches your home folder by name", "Launches apps you pick"],
+  files: ["Reads, creates, renames, copies and moves files you choose", "Moves files to the Trash", "Opens files with default apps"],
+  trash: ["Restores or permanently deletes trashed items (asks first)"],
+  "file-search": ["Reads folder listings"],
+  storage: ["Reads drive information", "Mounts and ejects drives (udisks)", "Reads SMART data (password)", "Formats removable drives (password, typed confirmation)"],
+  monitor: ["Reads /proc, /sys and GPU sensors"],
+  processes: ["Sends signals to your processes", "Changes priority (password to raise it)"],
+  hardware: ["Reads /sys, lscpu, lspci, xrandr", "Reads memory modules (password)"],
+  applications: ["Lists packages", "Installs and removes packages (password for APT)"],
+  services: ["Starts, stops, enables and disables services (password)"],
+  startup: ["Edits ~/.config/autostart"],
+  updates: ["Refreshes package lists and installs updates (password)"],
+  power: ["Changes power profile and screen timeouts", "Suspends or hibernates"],
+  network: ["Reads network configuration", "Switches saved connections", "Looks up your public IP (network request, on request)"],
+  "net-diagnostics": ["Runs ping, traceroute and DNS lookups", "Speed test against speed.cloudflare.com (on request)"],
+  bluetooth: ["Pairs, connects and removes Bluetooth devices"],
+  security: ["Reads configuration, logs and file permissions"],
+  firewall: ["Reads and changes UFW rules (password)"],
+  privacy: ["Clears history files you choose"],
+  developer: ["Reads sockets and your project folders", "Stops processes you choose"],
+  docker: ["Controls Docker containers, images, volumes and networks"],
+  "git-ssh": ["Reads Git repositories", "Creates SSH keys"],
+  "dev-envs": ["Runs version commands", "Writes ~/.config/environment.d/60-deck.conf"],
+  cleanup: ["Deletes cache contents you confirm", "Clears APT cache and old journals (password)"],
+  backup: ["Runs restic, Borg and Timeshift", "Stores passwords only in the keyring when you ask"],
+  logs: ["Reads the system journal and log files"],
+  diagnostics: ["Reads measurements and logs", "Restarts a failed service (password)"],
+  "appearance-desktop": ["Changes desktop theme, fonts and wallpaper"],
+  display: ["Changes display mode, rate, rotation and scale"],
+  "desktop-settings": ["Changes desktop settings and custom shortcuts"],
+  terminal: ["Starts your login shell in a terminal"],
+  clipboard: ["Reads the clipboard every second while history is on"],
+  screenshots: ["Captures the screen and records video when you ask"],
+  productivity: ["Stores notes", "Switches do not disturb", "Switches workspaces"],
+  automation: ["Runs the actions in your rules: notifications, backups, reports, cache cleanup, folder sync, commands"],
+};

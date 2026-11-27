@@ -222,7 +222,7 @@ function FormatDialog({ target, onClose, onDone, onError }: { target: BlockDevic
   const [busy, setBusy] = useState(false);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" className="w-[480px] rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" className="w-md rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="mb-2 text-title font-semibold">Format {target.path}?</h2>
         <p className="mb-4 text-fg-2">
           Everything on this partition ({bytes(target.size)}

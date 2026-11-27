@@ -49,7 +49,7 @@ function Vitals({ rail }: { rail: boolean }) {
 export function Sidebar({ route, section }: { route: string; section: string }) {
   const { settings, set } = useSettings();
   const rail = settings.sidebarRail;
-  const items = MODULES.filter((m) => m.section === section);
+  const items = MODULES.filter((m) => m.section === section && !settings.disabledModules.includes(m.id));
 
   // Ctrl+B collapses the sidebar to icons, as in most editors.
   useEffect(() => {

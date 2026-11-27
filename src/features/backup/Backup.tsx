@@ -241,7 +241,7 @@ function JobEditor({ job, tools, home, onClose, onSaved }: { job: BackupJob | nu
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-black/50 p-6" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" className="w-[640px] max-w-full rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" className="w-2xl max-w-full rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="mb-4 text-title font-semibold">{job ? "Edit backup" : "New backup"}</h2>
         <div className="grid grid-cols-2 gap-3">
           <label className="text-meta text-fg-3">

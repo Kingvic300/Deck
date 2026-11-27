@@ -72,7 +72,7 @@ function Repos() {
 function RepoPanel({ r, onClose }: { r: Repo; onClose: () => void }) {
   const { data, error } = usePoll(() => api.repoDetails(r.path), { interval: null, deps: [r.path] });
   return (
-    <aside className="sticky top-0 max-h-[calc(100vh-10rem)] w-[30rem] shrink-0 self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
+    <aside className="sticky top-0 panel-tall w-120 shrink-0 self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-semibold">{r.name}</h2>

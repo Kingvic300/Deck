@@ -40,19 +40,20 @@ export function evaluate(input: string): number {
     }
   };
   const term = (): number => {
-    let v = power();
+    let v = unary();
     for (;;) {
-      if (eat("*")) v *= power();
-      else if (eat("/")) v /= power();
-      else if (eat("%")) v %= power();
+      if (eat("*")) v *= unary();
+      else if (eat("/")) v /= unary();
+      else if (eat("%")) v %= unary();
       else return v;
     }
   };
+  // Unary minus binds looser than ^, so -2^2 is -(2^2) = -4, as in mathematics.
+  const unary = (): number => (eat("-") ? -unary() : eat("+") ? unary() : power());
   const power = (): number => {
-    const b = unary();
-    return eat("^") ? Math.pow(b, power()) : b;
+    const b = atom();
+    return eat("^") ? Math.pow(b, unary()) : b;
   };
-  const unary = (): number => (eat("-") ? -unary() : eat("+") ? unary() : atom());
   const atom = (): number => {
     if (eat("(")) {
       const v = expr();
@@ -68,8 +69,9 @@ export function evaluate(input: string): number {
     if (id) {
       const name = id[0].toLowerCase();
       i += id[0].length;
-      if (name in CONSTS) return CONSTS[name];
-      if (name in FUNCS) {
+      // Own properties only: `in` would also accept names like "constructor".
+      if (Object.hasOwn(CONSTS, name)) return CONSTS[name];
+      if (Object.hasOwn(FUNCS, name)) {
         if (!eat("(")) throw new Error(`${name} needs (…)`);
         const v = expr();
         if (!eat(")")) throw new Error("missing )");

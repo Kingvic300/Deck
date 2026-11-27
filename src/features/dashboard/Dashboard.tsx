@@ -12,7 +12,15 @@ import { WIDGETS } from "./widgets";
 
 type Slot = { id: string; wide: boolean };
 
-const DEFAULT_LAYOUT = ["cpu", "memory", "network", "storage", "disk-io", "sensors", "battery"];
+const DEFAULT_LAYOUT = ["health", "cpu", "memory", "network", "storage", "processes", "disk-io", "sensors", "battery", "updates"];
+
+/** Starting points for the layout; any of them can then be rearranged. */
+const PRESETS: { label: string; layout: string[] }[] = [
+  { label: "Default", layout: DEFAULT_LAYOUT },
+  { label: "Minimal", layout: ["cpu", "memory", "storage"] },
+  { label: "Monitoring", layout: ["cpu:wide", "memory", "network", "disk-io", "sensors", "gpu", "processes"] },
+  { label: "Maintenance", layout: ["health:wide", "updates", "services", "storage", "recent"] },
+];
 
 function parse(layout: string[]): Slot[] {
   const src = layout.length ? layout : DEFAULT_LAYOUT;
@@ -98,9 +106,12 @@ export default function Dashboard() {
               <Eye /> {w.title}
             </Button>
           ))}
-          <Button variant="ghost" className="ml-auto" onClick={() => set("dashboardWidgets", []).catch(() => {})}>
-            Reset layout
-          </Button>
+          <span className="ml-auto text-fg-3">Layouts:</span>
+          {PRESETS.map((p) => (
+            <Button key={p.label} variant="ghost" onClick={() => set("dashboardWidgets", p.layout).catch(() => {})}>
+              {p.label}
+            </Button>
+          ))}
         </div>
       )}
     </div>

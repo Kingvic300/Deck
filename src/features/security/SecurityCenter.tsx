@@ -168,7 +168,7 @@ function AuthLog() {
   return (
     <div>
       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter (e.g. sudo, sshd, failure)" className="mb-3 h-8 w-80 rounded-md border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
-      <pre className="selectable max-h-[65vh] overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-meta">
+      <pre className="selectable max-h-160 overflow-auto rounded-md border border-line bg-surface p-3 font-mono text-meta">
         {lines.reverse().map((l, i) => (
           <div key={i} className={bad.test(l) ? "text-warn" : "text-fg-2"}>
             {l}

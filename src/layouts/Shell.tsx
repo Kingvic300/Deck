@@ -7,6 +7,7 @@ import { moduleById } from "../features/registry";
 import Planned from "../features/planned/Planned";
 import { useRoute } from "../hooks/useRoute";
 import { UpdateBanner } from "../services/updater";
+import { useSettings } from "../stores/settings";
 
 /** A crash in one module must not take down the whole app. */
 class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { error: Error | null }> {
@@ -31,11 +32,24 @@ class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { er
   }
 }
 
+function ModuleOff({ label, onEnable }: { label: string; onEnable: () => void }) {
+  return (
+    <div className="p-6">
+      <p className="mb-3 text-fg-2">{label} is turned off in Settings → Plugins.</p>
+      <button type="button" onClick={onEnable} className="h-8 rounded-md bg-accent px-3 font-medium text-on-accent">
+        Turn it on
+      </button>
+    </div>
+  );
+}
+
 export function Shell() {
   const route = useRoute();
   const palette = useCommandPalette();
   const mod = moduleById(route)!;
-  const Page = mod.page;
+  const { settings, set } = useSettings();
+  const off = settings.disabledModules.includes(mod.id);
+  const Page = off ? undefined : mod.page;
   useEffect(() => rememberRoute(mod.id, mod.section), [mod]);
 
   return (
@@ -48,12 +62,12 @@ export function Shell() {
           <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
             {mod.layout === "full" ? (
               <ModuleBoundary id={route}>
-                <Suspense fallback={<div className="p-6"><Skeleton variant="page" /></div>}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                <Suspense fallback={<div className="p-6"><Skeleton variant="page" /></div>}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
               </ModuleBoundary>
             ) : (
               <div className="px-6 py-6">
                 <ModuleBoundary id={route}>
-                  <Suspense fallback={<Skeleton variant="page" />}>{Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                  <Suspense fallback={<Skeleton variant="page" />}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
                 </ModuleBoundary>
               </div>
             )}

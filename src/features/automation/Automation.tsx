@@ -174,7 +174,7 @@ function RuleEditor({ rule, onClose, onSave }: { rule: Rule; onClose: () => void
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-6" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" className="w-[580px] max-w-full rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" className="w-xl max-w-full rounded-lg border border-line-strong bg-surface p-5" onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="mb-4 text-title font-semibold">{rule.id ? "Edit rule" : "New rule"}</h2>
         <label className="mb-3 block text-meta text-fg-3">
           Name
