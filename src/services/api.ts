@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -31,6 +31,7 @@ export type Settings = {
   autoUpdate: boolean;
   sidebarCollapsed: string[];
   sidebarRail: boolean;
+  desktopNotifications: boolean;
   terminalFontSize: number;
   terminalTheme: "deck" | "light" | "solarized" | "contrast";
   terminalShell: string;
@@ -154,6 +155,30 @@ export const api = {
   ptyResize: (id: number, cols: number, rows: number) => call<void>("pty_resize", { id, cols, rows }),
   ptyClose: (id: number) => call<void>("pty_close", { id }),
   ptyCwd: (id: number) => call<string | null>("pty_cwd", { id }),
+  logs: (query: LogQuery) => call<LogEntry[]>("logs_query", { query }),
+  boots: () => call<{ index: number; first: number; last: number }[]>("logs_boots"),
+  logFiles: () => call<{ path: string; size: number; modified: number | null }[]>("logs_files"),
+  logTail: (path: string, lines: number) => call<string>("logs_tail", { path, lines }),
+  logsFollow: (query: LogQuery) => call<void>("logs_follow", { query }),
+  logsStop: () => call<void>("logs_stop"),
+  onLogLines: (cb: (l: LogEntry[]) => void): Promise<UnlistenFn> => (isTauri ? listen<LogEntry[]>("log-lines", (e) => cb(e.payload)) : Promise.resolve(() => {})),
+  health: () => call<HealthFinding[]>("health_check"),
+  healthRepair: (repair: string) => call<void>("health_repair", { repair }),
+  backupOverview: () => call<[BackupTools, BackupJob[], BackupRun[]]>("backup_overview"),
+  backupSave: (job: BackupJob, password: string | null, remember: boolean) => call<number>("backup_save_job", { job, password, remember }),
+  backupDelete: (id: number) => call<void>("backup_delete_job", { id }),
+  backupRun: (jobId: number, action: "init" | "backup" | "list" | "check" | "prune" | "restore", password: string | null, extra?: string) => call<{ summary: string; snapshots: Snapshot[] | null }>("backup_run", { jobId, action, password, extra }),
+  timeshiftList: () => call<string>("timeshift_snapshots"),
+  timeshiftAction: (action: "create" | "delete", value: string) => call<string>("timeshift_action", { action, value }),
+  rules: () => call<[Rule[], RuleRun[]]>("auto_list"),
+  saveRule: (rule: Rule) => call<number>("auto_save", { rule }),
+  deleteRule: (id: number) => call<void>("auto_delete", { id }),
+  runRule: (id: number) => call<string>("auto_run_now", { id }),
+  notifications: () => call<AppNotification[]>("notifications_list"),
+  notificationsRead: () => call<void>("notifications_mark_read"),
+  notificationsClear: () => call<void>("notifications_clear"),
+  notificationsTest: () => call<void>("notifications_test"),
+  onNotification: (cb: () => void): Promise<UnlistenFn> => (isTauri ? listen("notification", () => cb()) : Promise.resolve(() => {})),
   trashList: () => call<TrashEntry[]>("trash_list"),
   trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
   trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),

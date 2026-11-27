@@ -1,6 +1,8 @@
 // Top bar: one tab per section, search and settings. The left sidebar then lists only the
 // modules of the active section, so neither bar has to carry all 40+ modules at once.
-import { Search, Settings } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Bell, Search, Settings } from "lucide-react";
+import { api, isTauri } from "../services/api";
 import { MODULES, SECTIONS } from "../features/registry";
 import { navigate } from "../hooks/useRoute";
 import { openPalette } from "./CommandPalette";
@@ -21,7 +23,27 @@ export function goToSection(section: string) {
 
 export const TAB_SECTIONS = SECTIONS.filter((s) => s !== "Settings");
 
+/** Unread notifications, refreshed when a new one arrives or the list is opened. */
+function useUnread() {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!isTauri) return;
+    const load = () => api.notifications().then((l) => setN(l.filter((x) => !x.read).length)).catch(() => {});
+    load();
+    let un: (() => void) | undefined;
+    api.onNotification(load).then((u) => (un = u));
+    const read = () => setN(0);
+    window.addEventListener("deck:notifications-read", read);
+    return () => {
+      un?.();
+      window.removeEventListener("deck:notifications-read", read);
+    };
+  }, []);
+  return n;
+}
+
 export function TopBar({ section }: { section: string }) {
+  const unread = useUnread();
   return (
     <header className="flex h-11 shrink-0 items-center gap-1 border-b border-line bg-chrome pr-2 pl-4">
       <a href="#/dashboard" className="mr-4 flex shrink-0 items-center gap-2" aria-label="Deck home">
@@ -60,6 +82,16 @@ export function TopBar({ section }: { section: string }) {
           <Kbd>Ctrl</Kbd>
           <Kbd>Space</Kbd>
         </span>
+      </button>
+      <button
+        type="button"
+        onClick={() => navigate("settings-notifications")}
+        title={unread ? `${unread} unread notifications` : "Notifications"}
+        aria-label={unread ? `${unread} unread notifications` : "Notifications"}
+        className="relative grid size-8 shrink-0 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg"
+      >
+        <Bell className="size-4" />
+        {unread > 0 && <span className="num absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-meta leading-none font-semibold text-on-accent">{unread > 9 ? "9+" : unread}</span>}
       </button>
       <button
         type="button"

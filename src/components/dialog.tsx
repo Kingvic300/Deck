@@ -63,6 +63,7 @@ export function PromptDialog({
   label,
   initial = "",
   confirm,
+  secret,
   onSubmit,
   onClose,
 }: {
@@ -70,6 +71,8 @@ export function PromptDialog({
   label: string;
   initial?: string;
   confirm: string;
+  /** Password field: hidden text, no autocorrect. */
+  secret?: boolean;
   onSubmit: (value: string) => Promise<void>;
   onClose: () => void;
 }) {
@@ -106,6 +109,7 @@ export function PromptDialog({
       <input
         id="prompt-input"
         ref={ref}
+        type={secret ? "password" : "text"}
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={(e) => e.key === "Enter" && !busy && submit()}

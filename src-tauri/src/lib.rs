@@ -1,3 +1,5 @@
+mod automation;
+mod backup;
 mod cleanup;
 mod commands;
 mod database;
@@ -7,6 +9,7 @@ mod error;
 mod exec;
 mod filesystem;
 mod hardware;
+mod logs;
 mod monitoring;
 mod network;
 mod packages;
@@ -54,6 +57,9 @@ pub fn run() {
             app.manage(monitor);
             app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
             app.manage(std::sync::Arc::new(terminal::Terminals::default()));
+            app.manage(std::sync::Arc::new(logs::Follower::default()));
+            automation::seed_defaults(&app.state::<Db>());
+            automation::spawn(app.handle().clone());
 
             // Deck draws its own navigation; no native menu bar.
             app.remove_menu()?;
@@ -174,6 +180,28 @@ pub fn run() {
             terminal::pty_resize,
             terminal::pty_close,
             terminal::pty_cwd,
+            logs::logs_query,
+            logs::logs_boots,
+            logs::logs_files,
+            logs::logs_tail,
+            logs::logs_follow,
+            logs::logs_stop,
+            logs::health_check,
+            logs::health_repair,
+            backup::backup_overview,
+            backup::backup_save_job,
+            backup::backup_delete_job,
+            backup::backup_run,
+            backup::timeshift_snapshots,
+            backup::timeshift_action,
+            automation::auto_list,
+            automation::auto_save,
+            automation::auto_delete,
+            automation::auto_run_now,
+            automation::notifications_list,
+            automation::notifications_mark_read,
+            automation::notifications_clear,
+            automation::notifications_test,
             commands::trash_list,
             commands::trash_restore,
             commands::trash_delete,
@@ -234,6 +262,11 @@ mod live {
         show!("docker containers", if d.available { Ok(d.containers.len()) } else { Err(d.error.unwrap_or_default()) });
         show!("databases", Ok::<_, String>(crate::developer::databases().iter().filter(|x| x.listening || x.unit.is_some()).count()));
         show!("sqlite files", Ok::<_, String>(crate::developer::sqlite_files().len()));
+        show!("journal", crate::logs::query(&crate::logs::LogQuery { source: "all".into(), limit: Some(200), ..Default::default() }).map(|v| v.len()));
+        show!("journal errors", crate::logs::query(&crate::logs::LogQuery { source: "all".into(), priority: Some(3), boot: Some(0), limit: Some(500), ..Default::default() }).map(|v| v.len()));
+        show!("boots", Ok::<_, String>(crate::logs::boots().len()));
+        show!("log files", Ok::<_, String>(crate::logs::log_files().len()));
+        for x in crate::logs::health(&[]) { println!("   health(empty): {}", x.title); }
         show!("history files", Ok::<_, String>(crate::security::history_files().len()));
         show!("devices in use", Ok::<_, String>(crate::security::devices_in_use().len()));
         println!("total {} ms", t.elapsed().as_millis());

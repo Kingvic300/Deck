@@ -33,6 +33,50 @@ const MIGRATIONS: &[&str] = &[
         watts   REAL
     );
     CREATE INDEX battery_history_at ON battery_history(at);",
+    "CREATE TABLE backup_jobs (
+        id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        json TEXT NOT NULL
+    );
+    CREATE TABLE backup_runs (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        job_id   INTEGER NOT NULL,
+        action   TEXT NOT NULL,
+        started  INTEGER NOT NULL,
+        finished INTEGER,
+        status   TEXT NOT NULL,
+        output   TEXT NOT NULL
+    );
+    CREATE TABLE automations (
+        id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        json TEXT NOT NULL
+    );
+    CREATE TABLE automation_runs (
+        id         INTEGER PRIMARY KEY AUTOINCREMENT,
+        rule_id    INTEGER NOT NULL,
+        at         INTEGER NOT NULL,
+        status     TEXT NOT NULL,
+        detail     TEXT NOT NULL
+    );
+    CREATE TABLE notes (
+        id       INTEGER PRIMARY KEY AUTOINCREMENT,
+        title    TEXT NOT NULL,
+        body     TEXT NOT NULL,
+        updated  INTEGER NOT NULL
+    );
+    CREATE TABLE clipboard (
+        id    INTEGER PRIMARY KEY AUTOINCREMENT,
+        at    INTEGER NOT NULL,
+        text  TEXT NOT NULL,
+        pinned INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE notifications (
+        id     INTEGER PRIMARY KEY AUTOINCREMENT,
+        at     INTEGER NOT NULL,
+        title  TEXT NOT NULL,
+        body   TEXT NOT NULL,
+        source TEXT NOT NULL,
+        read   INTEGER NOT NULL DEFAULT 0
+    );",
 ];
 
 pub struct Db(Mutex<Connection>);
@@ -56,6 +100,11 @@ impl Db {
         }
         let conn = Connection::open(path)?;
         Self::init(conn)
+    }
+
+    /// Direct access for modules that keep their own tables (backups, automations, notes…).
+    pub fn conn(&self) -> std::sync::MutexGuard<'_, Connection> {
+        self.0.lock().unwrap()
     }
 
     #[cfg(test)]

@@ -53,13 +53,28 @@ pub fn run(program: &str, args: &[&str], timeout: Duration) -> AppResult<Output>
 }
 
 pub fn run_env(program: &str, args: &[&str], env: &[(&str, &str)], timeout: Duration) -> AppResult<Output> {
+    run_full(program, args, env, None, None, timeout)
+}
+
+/// Run with extra environment, an optional working directory and optional stdin data
+/// (used to hand passwords to tools without putting them on the command line).
+pub fn run_full(program: &str, args: &[&str], env: &[(&str, &str)], cwd: Option<&std::path::Path>, stdin: Option<&[u8]>, timeout: Duration) -> AppResult<Output> {
     let path = which(program).ok_or_else(|| missing(program))?;
     let mut cmd = Command::new(path);
-    cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).env("LC_ALL", "C");
+    cmd.args(args).stdin(if stdin.is_some() { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped()).env("LC_ALL", "C");
     for (k, v) in env {
         cmd.env(k, v);
     }
+    if let Some(d) = cwd {
+        cmd.current_dir(d);
+    }
     let mut child = cmd.spawn()?;
+    if let Some(data) = stdin {
+        use std::io::Write;
+        if let Some(mut si) = child.stdin.take() {
+            si.write_all(data)?;
+        }
+    }
     let mut out = child.stdout.take().unwrap();
     let mut err = child.stderr.take().unwrap();
     // Read both pipes on threads so a chatty stderr can't block the child.

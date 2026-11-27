@@ -684,3 +684,111 @@ export interface DbService {
   client: string | null;
   connect: string;
 }
+
+export interface LogEntry {
+  at: number;
+  priority: number;
+  unit: string | null;
+  identifier: string | null;
+  pid: string | null;
+  message: string;
+}
+export interface LogQuery {
+  source: "all" | "kernel" | "auth" | "user";
+  priority?: number;
+  unit?: string;
+  grep?: string;
+  since?: string;
+  until?: string;
+  boot?: number;
+  limit?: number;
+}
+export interface HealthFinding {
+  id: string;
+  title: string;
+  severity: "critical" | "warning" | "ok" | "unknown";
+  evidence: string[];
+  cause: string | null;
+  action: string | null;
+  open: string | null;
+  repair: string | null;
+}
+
+export interface BackupJob {
+  id: number;
+  name: string;
+  tool: "restic" | "borg";
+  repository: string;
+  sources: string[];
+  excludes: string[];
+  schedule: "manual" | "daily" | "weekly";
+  keepDaily: number;
+  keepWeekly: number;
+  keepMonthly: number;
+  lastRun: number | null;
+  lastStatus: string | null;
+  keyring: boolean;
+}
+export interface BackupRun {
+  id: number;
+  jobId: number;
+  action: string;
+  started: number;
+  finished: number | null;
+  status: string;
+  output: string;
+}
+export interface BackupTools {
+  restic: string | null;
+  borg: string | null;
+  timeshift: string | null;
+  secretTool: boolean;
+}
+export interface Snapshot {
+  id: string;
+  time: string;
+  paths: string[];
+  hostname: string | null;
+}
+export type Trigger =
+  | { kind: "storageBelow"; mount: string; percent: number }
+  | { kind: "cpuTempAbove"; celsius: number }
+  | { kind: "cpuAbove"; percent: number; minutes: number }
+  | { kind: "memoryAbove"; percent: number }
+  | { kind: "serviceFailed"; unit: string | null }
+  | { kind: "driveRemoved" }
+  | { kind: "processMissing"; name: string }
+  | { kind: "interval"; minutes: number }
+  | { kind: "daily"; time: string }
+  | { kind: "batteryBelow"; percent: number };
+export type AutoAction =
+  | { kind: "notify"; message: string }
+  | { kind: "runBackup"; jobId: number }
+  | { kind: "runCommand"; command: string }
+  | { kind: "writeReport" }
+  | { kind: "clearCache"; category: string }
+  | { kind: "syncFolder"; source: string; destination: string };
+export interface Rule {
+  id: number;
+  name: string;
+  enabled: boolean;
+  trigger: Trigger;
+  action: AutoAction;
+  cooldownMinutes: number;
+  lastRun: number | null;
+}
+export interface RuleRun {
+  id: number;
+  ruleId: number;
+  at: number;
+  status: string;
+  detail: string;
+}
+export interface AppNotification {
+  id: number;
+  at: number;
+  title: string;
+  body: string;
+  source: string;
+  read: boolean;
+}

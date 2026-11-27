@@ -9,6 +9,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoUpdate: true,
   sidebarCollapsed: [],
   sidebarRail: false,
+  desktopNotifications: true,
   terminalFontSize: 13,
   terminalTheme: "deck",
   terminalShell: "",

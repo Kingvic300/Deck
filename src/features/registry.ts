@@ -76,9 +76,9 @@ export const MODULES: Module[] = [
 
   // Maintenance
   { id: "cleanup", label: "Cleanup", section: "Maintenance", icon: Trash2, status: "implemented", phase: 4, summary: "Caches, thumbnails, trash, APT cache and old journal logs, cleared only on request.", keywords: ["cache", "free space", "junk"], page: page(() => import("./cleanup/Cleanup")) },
-  { id: "backup", label: "Backup and Recovery", section: "Maintenance", icon: Archive, status: "planned", phase: 8, summary: "BorgBackup, Restic and Timeshift: schedules, history, restore and verification.", needs: ["borg", "restic", "timeshift"] },
-  { id: "logs", label: "Logs", section: "Maintenance", icon: ScrollText, status: "planned", phase: 8, summary: "Journal, kernel, boot and auth logs with live streaming and filters.", needs: ["journalctl"] },
-  { id: "diagnostics", label: "Diagnostics", section: "Maintenance", icon: Stethoscope, status: "planned", phase: 8, summary: "Health checker with evidence, severity and safe fixes." },
+  { id: "backup", label: "Backup and Recovery", section: "Maintenance", icon: Archive, status: "implemented", phase: 8, page: page(() => import("./backup/Backup")), keywords: ["restic", "borg", "timeshift", "snapshot", "restore"], summary: "BorgBackup, Restic and Timeshift: schedules, history, restore and verification.", needs: ["borg", "restic", "timeshift"] },
+  { id: "logs", label: "Logs", section: "Maintenance", icon: ScrollText, status: "implemented", phase: 8, layout: "full", page: page(() => import("./logs/Logs")), keywords: ["journal", "journalctl", "kernel", "dmesg", "syslog"], summary: "Journal, kernel, boot and auth logs with live streaming and filters.", needs: ["journalctl"] },
+  { id: "diagnostics", label: "Diagnostics", section: "Maintenance", icon: Stethoscope, status: "implemented", phase: 8, page: page(() => import("./diagnostics/Diagnostics")), keywords: ["health", "check", "report", "problem"], summary: "Health checker with evidence, severity and safe fixes." },
 
   // Personalization
   { id: "appearance-desktop", label: "Appearance", section: "Personalization", icon: Palette, status: "planned", phase: 8, summary: "GTK, icon and cursor themes, fonts, wallpapers and dark mode." },
@@ -90,13 +90,13 @@ export const MODULES: Module[] = [
   { id: "clipboard", label: "Clipboard", section: "Utilities", icon: Clipboard, status: "planned", phase: 8, summary: "Local clipboard history with exclusions and one-click clearing." },
   { id: "screenshots", label: "Screenshots", section: "Utilities", icon: Camera, status: "planned", phase: 8, summary: "Screenshots and screen recording integration." },
   { id: "productivity", label: "Productivity Tools", section: "Utilities", icon: Timer, status: "planned", phase: 8, summary: "Calculator, unit converter, color picker, QR codes, notes and Pomodoro." },
-  { id: "automation", label: "Automation", section: "Utilities", icon: Workflow, status: "planned", phase: 8, summary: "Trigger, condition and action rules with history and one-click disable." },
+  { id: "automation", label: "Automation", section: "Utilities", icon: Workflow, status: "implemented", phase: 8, page: page(() => import("./automation/Automation")), keywords: ["rule", "trigger", "schedule", "alert"], summary: "Trigger, condition and action rules with history and one-click disable." },
 
   // Settings
   { id: "settings-general", label: "General", section: "Settings", icon: Settings2, status: "implemented", phase: 1, summary: "Updates and startup behavior.", page: page(() => import("./settings/General")) },
   { id: "settings-appearance", label: "Appearance", section: "Settings", icon: Brush, status: "implemented", phase: 1, summary: "Theme and accent color.", keywords: ["theme", "dark", "light", "accent"], page: page(() => import("./settings/Appearance")) },
   { id: "settings-performance", label: "Performance", section: "Settings", icon: Gauge, status: "implemented", phase: 1, summary: "Monitoring interval and background monitoring.", keywords: ["refresh", "interval"], page: page(() => import("./settings/Performance")) },
-  { id: "settings-notifications", label: "Notifications", section: "Settings", icon: Bell, status: "planned", phase: 8, summary: "Resource alerts and update notifications." },
+  { id: "settings-notifications", label: "Notifications", section: "Settings", icon: Bell, status: "implemented", phase: 8, page: page(() => import("./settings/Notifications")), keywords: ["alerts"], summary: "Resource alerts and update notifications." },
   { id: "settings-permissions", label: "Permissions", section: "Settings", icon: KeyRound, status: "implemented", phase: 1, summary: "How Deck asks for authorization, and the history of system operations.", keywords: ["polkit", "history", "audit"], page: page(() => import("./settings/Permissions")) },
   { id: "settings-plugins", label: "Plugins", section: "Settings", icon: Plug, status: "implemented", phase: 1, summary: "Every Deck module, its status and what it needs.", keywords: ["modules", "features", "status"], page: page(() => import("./settings/Plugins")) },
   { id: "settings-about", label: "About", section: "Settings", icon: BadgeInfo, status: "implemented", phase: 1, summary: "Version, updates and detected system environment.", keywords: ["version", "update", "distro", "kernel"], page: page(() => import("./settings/About")) },
