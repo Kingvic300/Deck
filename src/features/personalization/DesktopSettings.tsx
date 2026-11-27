@@ -82,7 +82,7 @@ export default function DesktopSettings() {
         )}
       </Panel>
       <p className="text-meta text-fg-3">
-        Deck’s own shortcuts (Ctrl+Space, Ctrl+B and others) are listed in the{" "}
+        Deck’s own shortcuts (Ctrl+Space and others) are listed in the{" "}
         <button type="button" className="text-accent hover:underline" onClick={() => navigate("command-center")}>
           Command Center
         </button>

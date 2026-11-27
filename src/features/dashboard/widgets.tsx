@@ -429,3 +429,46 @@ export const WIDGETS: WidgetDef[] = [
   { id: "updates", title: "Updates", render: () => <UpdatesWidget /> },
   { id: "recent", title: "Recent files", render: () => <RecentFiles /> },
 ];
+
+/**
+ * The first thing the dashboard says: the six readings people check most, in large monospace,
+ * divided by hairlines instead of boxes.
+ */
+export function VitalsStrip() {
+  const m = useMetrics();
+  if (!m) return <Skeleton variant="readout" />;
+  const mem = ratio(m.memory.used, m.memory.total);
+  const root = m.mounts.find((d) => d.mountPoint === "/") ?? m.mounts[0];
+  const rootUsed = root ? ratio(root.total - root.available, root.total) : 0;
+  const rx = m.network.reduce((s, n) => s + n.rxBps, 0);
+  const tx = m.network.reduce((s, n) => s + n.txBps, 0);
+  const hottest = m.temperatures.length ? Math.max(...m.temperatures.map((t) => t.celsius)) : null;
+  const b = m.batteries[0];
+  const split = (s: string) => {
+    const i = s.indexOf(" ");
+    return [s.slice(0, i), s.slice(i + 1)];
+  };
+  const cells: { label: string; value: string; unit?: string; sub: string; meter?: number; tone?: "warn" | "bad" }[] = [
+    { label: "CPU", value: m.cpu.usage.toFixed(0), unit: "%", sub: `${m.cpu.cores.length} threads · load ${m.cpu.load[0].toFixed(2)}`, meter: m.cpu.usage, tone: m.cpu.usage >= 95 ? "warn" : undefined },
+    { label: "Memory", value: split(bytes(m.memory.used))[0], unit: split(bytes(m.memory.used))[1], sub: `${percent(mem)} of ${bytes(m.memory.total)}`, meter: mem, tone: mem >= 92 ? "bad" : mem >= 80 ? "warn" : undefined },
+    ...(root ? [{ label: `Disk ${root.mountPoint}`, value: split(bytes(root.available))[0], unit: `${split(bytes(root.available))[1]} free`, sub: `${percent(rootUsed)} of ${bytes(root.total)} used`, meter: rootUsed, tone: rootUsed >= 95 ? ("bad" as const) : rootUsed >= 85 ? ("warn" as const) : undefined }] : []),
+    { label: "Temperature", value: hottest != null ? hottest.toFixed(0) : "—", unit: hottest != null ? "°C" : undefined, sub: m.cpu.temperature != null ? `CPU ${m.cpu.temperature.toFixed(0)} °C` : "hottest sensor", tone: hottest != null && hottest >= 90 ? "bad" : undefined },
+    { label: "Network", value: split(rate(rx))[0], unit: split(rate(rx))[1], sub: `↑ ${rate(tx)}` },
+    b ? { label: "Battery", value: b.percent?.toFixed(0) ?? "—", unit: "%", sub: b.status === "Discharging" && b.powerWatts ? `${Math.abs(b.powerWatts).toFixed(1)} W draw` : b.status, meter: b.percent ?? 0, tone: b.percent != null && b.percent <= 15 && b.status === "Discharging" ? "bad" : undefined } : { label: "Uptime", value: duration(m.uptime).split(" ")[0], sub: `${m.processCount} processes` },
+  ];
+  return (
+    <div className="mb-8 grid grid-cols-2 border-y border-line md:grid-cols-3 2xl:grid-cols-6">
+      {cells.map((c, i) => (
+        <div key={c.label} className={cx("min-w-0 px-5 py-4", i > 0 && "border-l border-line-soft", "max-2xl:[&:nth-child(4)]:border-l-0")}>
+          <div className="text-meta text-fg-3">{c.label}</div>
+          <div className={cx("mt-1 flex items-baseline gap-1 font-mono", c.tone === "bad" ? "text-bad" : c.tone === "warn" ? "text-warn" : "text-fg")}>
+            <span className="num text-readout font-medium tracking-tight">{c.value}</span>
+            {c.unit && <span className="text-body text-fg-2">{c.unit}</span>}
+          </div>
+          <div className="num mt-0.5 truncate text-meta text-fg-3">{c.sub}</div>
+          {c.meter != null && <Meter value={c.meter} className="mt-3" warn={c.label === "Battery" ? 101 : 80} crit={c.label === "Battery" ? 101 : 92} />}
+        </div>
+      ))}
+    </div>
+  );
+}

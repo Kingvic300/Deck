@@ -1,6 +1,6 @@
 import { Skeleton } from "../components/ui";
 import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "react";
-import { Sidebar } from "../components/Sidebar";
+import { Rail } from "../components/Rail";
 import { rememberRoute, TopBar } from "../components/TopBar";
 import { CommandPalette, useCommandPalette } from "../components/CommandPalette";
 import { moduleById } from "../features/registry";
@@ -53,12 +53,12 @@ export function Shell() {
   useEffect(() => rememberRoute(mod.id, mod.section), [mod]);
 
   return (
-    <div className="flex h-full flex-col">
-      <UpdateBanner />
-      <TopBar section={mod.section} />
-      <div className="flex min-h-0 flex-1">
-        <Sidebar route={route} section={mod.section} />
-        <div className="flex min-w-0 flex-1 flex-col">
+    <div className="flex h-full">
+      <Rail section={mod.section} />
+      <div className="flex min-w-0 flex-1 flex-col">
+        <UpdateBanner />
+        <TopBar section={mod.section} route={route} />
+        <div className="flex min-w-0 min-h-0 flex-1 flex-col">
           <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
             {mod.layout === "full" ? (
               <ModuleBoundary id={route}>

@@ -8,7 +8,7 @@ import { useSettings } from "../../stores/settings";
 import { useEnvironment } from "../../stores/environment";
 import { useMetrics } from "../../stores/metrics";
 import { duration } from "../../utils/format";
-import { WIDGETS } from "./widgets";
+import { VitalsStrip, WIDGETS } from "./widgets";
 
 type Slot = { id: string; wide: boolean };
 
@@ -59,6 +59,7 @@ export default function Dashboard() {
           </Button>
         }
       />
+      {isTauri && !editing && <VitalsStrip />}
       {!isTauri && (
         <div className="mb-4">
           <Notice tone="warn">You are viewing Deck in a browser. Live system data is only available in the desktop app (`npm run tauri dev`).</Notice>
