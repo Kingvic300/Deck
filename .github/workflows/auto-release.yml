@@ -28,15 +28,20 @@ jobs:
         run: |
           set -euo pipefail
           latest=$(git tag --list 'v*' --sort=-v:refname | head -n1)
-          IFS=. read -r major minor patch <<< "${latest#v}"
-          v="$major.$minor.$((patch + 1))"
+          if [ -z "$latest" ]; then
+            # First release: ship the version already in package.json.
+            v=$(node -p "require('./package.json').version")
+          else
+            IFS=. read -r major minor patch <<< "${latest#v}"
+            v="$major.$minor.$((patch + 1))"
+          fi
           npm version "$v" --no-git-tag-version >/dev/null
           sed -i -E "s/^version = \".*\"/version = \"$v\"/" src-tauri/Cargo.toml
           sed -i -E "s/\"version\": \"[^\"]*\"/\"version\": \"$v\"/" src-tauri/tauri.conf.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src-tauri/Cargo.toml src-tauri/tauri.conf.json
-          git commit -m "chore: release v$v"
+          git diff --cached --quiet || git commit -m "chore: release v$v"
           git tag "v$v"
           git push origin HEAD:main "v$v"
           # Pushes made with GITHUB_TOKEN don't start other workflows, so start it explicitly.
