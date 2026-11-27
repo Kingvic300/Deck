@@ -792,3 +792,27 @@ export interface AppNotification {
   source: string;
   read: boolean;
 }
+
+export interface DeskSetting {
+  id: string;
+  group: string;
+  label: string;
+  help: string | null;
+  kind: "choice" | "bool" | "int" | "text";
+  value: string | number | boolean;
+  options: string[];
+  min: number | null;
+  max: number | null;
+  unit: string | null;
+}
+export interface DisplayOutput {
+  name: string;
+  connected: boolean;
+  active: boolean;
+  primary: boolean;
+  size: string | null;
+  rate: string | null;
+  position: string | null;
+  rotation: string;
+  modes: { size: string; rates: string[] }[];
+}

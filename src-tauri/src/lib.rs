@@ -13,6 +13,7 @@ mod logs;
 mod monitoring;
 mod network;
 mod packages;
+mod personalization;
 mod power;
 mod processes;
 mod security;
@@ -21,6 +22,7 @@ mod sockets;
 mod storage;
 mod sysfs;
 mod terminal;
+mod utilities;
 
 use tauri::Manager;
 
@@ -60,6 +62,8 @@ pub fn run() {
             app.manage(std::sync::Arc::new(logs::Follower::default()));
             automation::seed_defaults(&app.state::<Db>());
             automation::spawn(app.handle().clone());
+            app.manage(std::sync::Arc::new(utilities::Recorder::default()));
+            utilities::spawn_clipboard_watcher(app.handle().clone());
 
             // Deck draws its own navigation; no native menu bar.
             app.remove_menu()?;
@@ -202,6 +206,38 @@ pub fn run() {
             automation::notifications_mark_read,
             automation::notifications_clear,
             automation::notifications_test,
+            personalization::pers_settings,
+            personalization::pers_set,
+            personalization::pers_wallpapers,
+            personalization::pers_wallpaper_preview,
+            personalization::pers_set_wallpaper,
+            personalization::pers_displays,
+            personalization::pers_set_display,
+            personalization::pers_set_scale,
+            personalization::pers_shortcuts,
+            personalization::pers_set_shortcut,
+            personalization::pers_launch,
+            utilities::clip_list,
+            utilities::clip_copy,
+            utilities::clip_pin,
+            utilities::clip_delete,
+            utilities::clip_set_excluded,
+            utilities::capture_tools,
+            utilities::shot_take,
+            utilities::shot_list,
+            utilities::record_start,
+            utilities::record_stop,
+            utilities::record_status,
+            utilities::qr_make,
+            utilities::notes_list,
+            utilities::notes_save,
+            utilities::notes_delete,
+            utilities::focus_status,
+            utilities::focus_toggle,
+            utilities::workspaces_list,
+            utilities::workspace_switch,
+            utilities::recent_list,
+            utilities::notify_now,
             commands::trash_list,
             commands::trash_restore,
             commands::trash_delete,
@@ -267,6 +303,13 @@ mod live {
         show!("boots", Ok::<_, String>(crate::logs::boots().len()));
         show!("log files", Ok::<_, String>(crate::logs::log_files().len()));
         for x in crate::logs::health(&[]) { println!("   health(empty): {}", x.title); }
+        let ps = crate::personalization::settings();
+        show!("desktop settings", Ok::<_, String>(ps.len()));
+        for x in &ps { println!("   {} = {} ({} options)", x.id, x.value, x.options.len()); }
+        let d = crate::personalization::displays();
+        show!("displays", Ok::<_, String>(d.outputs.iter().filter(|o| o.connected).count()));
+        show!("wallpapers", Ok::<_, String>(crate::personalization::wallpapers().available.len()));
+        show!("shortcuts", Ok::<_, String>(crate::personalization::shortcuts().len()));
         show!("history files", Ok::<_, String>(crate::security::history_files().len()));
         show!("devices in use", Ok::<_, String>(crate::security::devices_in_use().len()));
         println!("total {} ms", t.elapsed().as_millis());

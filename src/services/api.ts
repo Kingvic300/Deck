@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -32,6 +32,7 @@ export type Settings = {
   sidebarCollapsed: string[];
   sidebarRail: boolean;
   desktopNotifications: boolean;
+  clipboardHistory: boolean;
   terminalFontSize: number;
   terminalTheme: "deck" | "light" | "solarized" | "contrast";
   terminalShell: string;
@@ -179,6 +180,39 @@ export const api = {
   notificationsClear: () => call<void>("notifications_clear"),
   notificationsTest: () => call<void>("notifications_test"),
   onNotification: (cb: () => void): Promise<UnlistenFn> => (isTauri ? listen("notification", () => cb()) : Promise.resolve(() => {})),
+  deskSettings: () => call<{ desktop: string; settings: DeskSetting[] }>("pers_settings"),
+  setDeskSetting: (id: string, value: string | number | boolean) => call<void>("pers_set", { id, value }),
+  wallpapers: () => call<{ current: string | null; available: string[] }>("pers_wallpapers"),
+  wallpaperPreview: (path: string) => call<string>("pers_wallpaper_preview", { path }),
+  setWallpaper: (path: string) => call<void>("pers_set_wallpaper", { path }),
+  displays: () => call<{ supported: boolean; reason: string | null; outputs: DisplayOutput[]; scale: number | null }>("pers_displays"),
+  setDisplay: (output: string, opts: { mode?: string; rate?: string; rotation?: string; primary?: boolean; off?: boolean }) => call<void>("pers_set_display", { output, mode: opts.mode ?? null, rate: opts.rate ?? null, rotation: opts.rotation ?? null, primary: !!opts.primary, off: !!opts.off }),
+  setScale: (scale: number) => call<void>("pers_set_scale", { scale }),
+  shortcuts: () => call<{ keys: string; command: string; editable: boolean }[]>("pers_shortcuts"),
+  setShortcut: (keys: string, command: string | null) => call<void>("pers_set_shortcut", { keys, command }),
+  launchSettings: (which: "panel" | "mouse" | "display" | "appearance") => call<void>("pers_launch", { which }),
+  clipboard: () => call<[{ id: number; at: number; text: string; pinned: boolean }[], string[]]>("clip_list"),
+  clipCopy: (id: number) => call<void>("clip_copy", { id }),
+  clipPin: (id: number, pinned: boolean) => call<void>("clip_pin", { id, pinned }),
+  clipDelete: (id: number | null) => call<void>("clip_delete", { id }),
+  clipExclude: (apps: string[]) => call<void>("clip_set_excluded", { apps }),
+  onClipboard: (cb: () => void): Promise<UnlistenFn> => (isTauri ? listen("clipboard", () => cb()) : Promise.resolve(() => {})),
+  captureTools: () => call<{ screenshot: string | null; recorder: string | null; wayland: boolean; folder: string }>("capture_tools"),
+  screenshot: (kind: "full" | "window" | "region", delay: number) => call<string>("shot_take", { kind, delay }),
+  captures: () => call<{ path: string; size: number; at: number; video: boolean }[]>("shot_list"),
+  recordStart: (audio: boolean) => call<string>("record_start", { audio }),
+  recordStop: () => call<string>("record_stop"),
+  recordStatus: () => call<string | null>("record_status"),
+  qr: (text: string) => call<string>("qr_make", { text }),
+  notes: () => call<{ id: number; title: string; body: string; updated: number }[]>("notes_list"),
+  saveNote: (id: number | null, title: string, body: string) => call<number>("notes_save", { id, title, body }),
+  deleteNote: (id: number) => call<void>("notes_delete", { id }),
+  focusStatus: () => call<boolean | null>("focus_status"),
+  focusToggle: (on: boolean) => call<void>("focus_toggle", { on }),
+  workspaces: () => call<{ index: number; name: string; current: boolean; windows: [string, string][] }[]>("workspaces_list"),
+  switchWorkspace: (index: number | null, window: string | null) => call<void>("workspace_switch", { index, window }),
+  recentFiles: () => call<[string, number][]>("recent_list"),
+  notify: (title: string, body: string) => call<void>("notify_now", { title, body }),
   trashList: () => call<TrashEntry[]>("trash_list"),
   trashRestore: (ids: string[]) => call<void>("trash_restore", { ids }),
   trashDelete: (ids: string[]) => call<number>("trash_delete", { ids }),

@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   sidebarCollapsed: [],
   sidebarRail: false,
   desktopNotifications: true,
+  clipboardHistory: false,
   terminalFontSize: 13,
   terminalTheme: "deck",
   terminalShell: "",

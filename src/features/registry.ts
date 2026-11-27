@@ -81,15 +81,15 @@ export const MODULES: Module[] = [
   { id: "diagnostics", label: "Diagnostics", section: "Maintenance", icon: Stethoscope, status: "implemented", phase: 8, page: page(() => import("./diagnostics/Diagnostics")), keywords: ["health", "check", "report", "problem"], summary: "Health checker with evidence, severity and safe fixes." },
 
   // Personalization
-  { id: "appearance-desktop", label: "Appearance", section: "Personalization", icon: Palette, status: "planned", phase: 8, summary: "GTK, icon and cursor themes, fonts, wallpapers and dark mode." },
-  { id: "display", label: "Display", section: "Personalization", icon: Monitor, status: "planned", phase: 8, summary: "Resolution, scaling, refresh rate and multiple monitors." },
-  { id: "desktop-settings", label: "Desktop Settings", section: "Personalization", icon: SlidersHorizontal, status: "planned", phase: 8, summary: "Panels, shortcuts, input devices and screen locking for XFCE, GNOME and KDE." },
+  { id: "appearance-desktop", label: "Appearance", section: "Personalization", icon: Palette, status: "implemented", phase: 8, page: page(() => import("./personalization/Appearance")), keywords: ["theme", "gtk", "icons", "cursor", "font", "wallpaper", "dark"], summary: "GTK, icon and cursor themes, fonts, wallpapers and dark mode." },
+  { id: "display", label: "Display", section: "Personalization", icon: Monitor, status: "implemented", phase: 8, page: page(() => import("./personalization/Display")), keywords: ["resolution", "monitor", "refresh rate", "scaling", "xrandr"], summary: "Resolution, scaling, refresh rate and multiple monitors." },
+  { id: "desktop-settings", label: "Desktop Settings", section: "Personalization", icon: SlidersHorizontal, status: "implemented", phase: 8, page: page(() => import("./personalization/DesktopSettings")), keywords: ["keyboard", "shortcut", "workspace", "touchpad", "lock", "panel"], summary: "Panels, shortcuts, input devices and screen locking for XFCE, GNOME and KDE." },
 
   // Utilities
   { id: "terminal", label: "Terminal", section: "Utilities", icon: SquareTerminal, status: "implemented", phase: 8, layout: "full", page: page(() => import("./terminal/TerminalPage")), keywords: ["shell", "bash", "zsh", "console", "pty"], summary: "Real PTY terminal with tabs, split panes, profiles and search." },
-  { id: "clipboard", label: "Clipboard", section: "Utilities", icon: Clipboard, status: "planned", phase: 8, summary: "Local clipboard history with exclusions and one-click clearing." },
-  { id: "screenshots", label: "Screenshots", section: "Utilities", icon: Camera, status: "planned", phase: 8, summary: "Screenshots and screen recording integration." },
-  { id: "productivity", label: "Productivity Tools", section: "Utilities", icon: Timer, status: "planned", phase: 8, summary: "Calculator, unit converter, color picker, QR codes, notes and Pomodoro." },
+  { id: "clipboard", label: "Clipboard", section: "Utilities", icon: Clipboard, status: "implemented", phase: 8, page: page(() => import("./clipboard/Clipboard")), keywords: ["copy", "paste", "history"], summary: "Local clipboard history with exclusions and one-click clearing." },
+  { id: "screenshots", label: "Screenshots", section: "Utilities", icon: Camera, status: "implemented", phase: 8, page: page(() => import("./screenshots/Screenshots")), keywords: ["screen capture", "record", "video"], summary: "Screenshots and screen recording integration." },
+  { id: "productivity", label: "Productivity Tools", section: "Utilities", icon: Timer, status: "implemented", phase: 8, page: page(() => import("./productivity/Productivity")), keywords: ["calculator", "convert", "units", "color", "qr", "notes", "pomodoro", "focus", "workspace", "recent"], summary: "Calculator, unit converter, color picker, QR codes, notes and Pomodoro." },
   { id: "automation", label: "Automation", section: "Utilities", icon: Workflow, status: "implemented", phase: 8, page: page(() => import("./automation/Automation")), keywords: ["rule", "trigger", "schedule", "alert"], summary: "Trigger, condition and action rules with history and one-click disable." },
 
   // Settings
