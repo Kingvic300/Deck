@@ -816,3 +816,46 @@ export interface DisplayOutput {
   rotation: string;
   modes: { size: string; rates: string[] }[];
 }
+
+// File viewer (src-tauri/src/filesystem/viewer.rs)
+export interface Run {
+  text: string;
+  bold?: boolean;
+  italic?: boolean;
+  underline?: boolean;
+}
+export type DocBlock =
+  | { type: "heading"; level: number; runs: Run[] }
+  | { type: "paragraph"; runs: Run[] }
+  | { type: "listItem"; level: number; runs: Run[] }
+  | { type: "table"; rows: string[][] }
+  | { type: "image"; src: string };
+export interface SheetData {
+  name: string;
+  rows: string[][];
+  totalRows: number;
+  totalCols: number;
+}
+export interface SlideData {
+  title: string | null;
+  lines: [number, string][];
+}
+export interface ArchiveEntry {
+  name: string;
+  size: number;
+  dir: boolean;
+}
+export type Viewable =
+  | { kind: "image" | "video" | "audio" | "pdf" | "font" | "empty" | "folder" }
+  | { kind: "text"; text: string; truncated: boolean; lang: string | null; lines: number }
+  | { kind: "markdown"; text: string; truncated: boolean }
+  | { kind: "document"; blocks: DocBlock[]; format: string }
+  | { kind: "sheets"; sheets: SheetData[]; format: string }
+  | { kind: "slides"; slides: SlideData[]; format: string }
+  | { kind: "archive"; entries: ArchiveEntry[]; total: number; format: string }
+  | { kind: "binary"; hex: string; description: string | null };
+export interface Downloaded {
+  path: string;
+  name: string;
+  size: number;
+}

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name={{name}}
+Comment={{comment}}
+Exec={{exec}} %F
+Icon={{icon}}
+Terminal=false
+Categories={{categories}}
+StartupWMClass={{exec}}
+Keywords=system;monitor;files;viewer;preview;processes;services;packages;
+MimeType=application/pdf;image/png;image/jpeg;image/gif;image/webp;image/svg+xml;image/bmp;image/avif;video/mp4;video/webm;video/x-matroska;video/quicktime;video/ogg;audio/mpeg;audio/ogg;audio/flac;audio/x-wav;audio/mp4;audio/opus;text/plain;text/markdown;text/csv;text/tab-separated-values;application/json;application/xml;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;application/vnd.ms-excel;application/vnd.oasis.opendocument.spreadsheet;application/vnd.openxmlformats-officedocument.presentationml.presentation;application/vnd.oasis.opendocument.presentation;application/zip;application/x-tar;application/gzip;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/x-bzip2-compressed-tar;font/ttf;font/otf;font/woff;font/woff2;

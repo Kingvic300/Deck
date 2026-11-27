@@ -18,6 +18,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dashboardWidgets: [],
   filesShowHidden: false,
   filesView: "list",
+  downloadAction: "open",
+  runInBackground: false,
 };
 
 type Ctx = {

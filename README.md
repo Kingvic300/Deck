@@ -6,8 +6,9 @@
 
 **One place to see and manage your Linux machine.**
 
-Live system readings straight from the kernel, a file manager that shares your desktop's Trash,
-and more modules on the way. Built with Tauri 2, Rust and React.
+Processes, services, packages, storage, network, firewall, logs, Docker, backups, a file
+manager, a viewer for almost any file and a real terminal, in one window. Built with Tauri 2,
+Rust and React.
 
 [![Latest release](https://img.shields.io/github/v/release/Kingvic300/Deck?label=release&color=3cc8dc)](https://github.com/Kingvic300/Deck/releases/latest)
 [![Platform](https://img.shields.io/badge/platform-Linux-1c2333)](https://kingvic300.github.io/Deck/)
@@ -26,7 +27,7 @@ and more modules on the way. Built with Tauri 2, Rust and React.
 | Section | Modules |
 | :-- | :-- |
 | **Overview** | Dashboard with live CPU, memory, disks, network, sensors, battery, GPU, processes, services, updates and health; Command Center (`Ctrl+Space`) that searches apps, files, processes, ports, packages and settings |
-| **Files** | File manager with tabs, dual pane, drag and drop, previews, archives and checksums; Trash; File Search; Storage Manager with SMART health, treemap, large and duplicate files |
+| **Files** | File manager with tabs, dual pane, drag and drop, previews, archives and checksums; Viewer for PDF, Word, Excel, PowerPoint, OpenDocument, images, video, audio, code, Markdown, CSV, fonts and archives, where finished downloads open; Trash; File Search; Storage Manager with SMART health, treemap, large and duplicate files |
 | **Performance** | System Monitor with history charts; Processes with tree, open files, connections and signals; Hardware inventory |
 | **System** | Applications (APT, Flatpak, Snap, AppImage); Services and boot time; Startup programs and cron; Updates; Power profiles and battery health |
 | **Network** | Interfaces, Wi-Fi, ports and connections; Diagnostics (ping, traceroute, DNS, speed test); Bluetooth |

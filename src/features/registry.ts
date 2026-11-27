@@ -5,7 +5,7 @@ import {
   Activity, AppWindow, Archive, BadgeInfo, Bell, Bluetooth, Boxes, Brush, Clipboard, Code2, Command, Container, Cpu,
   FileSearch, FolderOpen, Gauge, GitBranch, HardDrive, LayoutDashboard, ListTree, Monitor, Network, Palette, Plug,
   Power, RefreshCw, Rocket, ScrollText, Settings2, Shield, ShieldCheck, SquareTerminal, Stethoscope, Timer, Trash2,
-  Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, type LucideIcon,
+  Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, ScanSearch, type LucideIcon,
 } from "lucide-react";
 
 /** Matches docs/FEATURES.md. A module is "verified" only after testing on real hardware. */
@@ -42,6 +42,7 @@ export const MODULES: Module[] = [
 
   // Files
   { id: "files", label: "File Manager", section: "Files", icon: FolderOpen, status: "implemented", phase: 2, layout: "full", summary: "Tabs, dual pane, drag and drop, previews, archives, checksums and trash.", keywords: ["folder", "browse", "explorer"], needs: ["xdg-open"], page: page(() => import("./file-manager/FileManager")) },
+  { id: "viewer", label: "Viewer", section: "Files", icon: ScanSearch, status: "implemented", phase: 2, layout: "full", summary: "Deck's own viewer for PDFs, Word, Excel, PowerPoint and OpenDocument files, images, video, audio, code, Markdown, CSV, fonts and archives. Finished downloads open here.", keywords: ["preview", "open", "pdf", "docx", "xlsx", "pptx", "video", "player", "document", "downloads"], page: page(() => import("./viewer/ViewerPage")) },
   { id: "trash", label: "Trash", section: "Files", icon: Trash2, status: "implemented", phase: 2, layout: "full", summary: "Restore or permanently delete trashed items.", keywords: ["bin", "deleted", "restore", "recycle"], page: page(() => import("./file-manager/TrashPage")) },
   { id: "file-search", label: "File Search", section: "Files", icon: FileSearch, status: "implemented", phase: 2, summary: "Find files and folders by name anywhere on disk.", keywords: ["find", "locate"], page: page(() => import("./file-search/FileSearch")) },
   { id: "storage", label: "Storage Manager", section: "Files", icon: HardDrive, status: "implemented", phase: 4, summary: "Drives, SMART health, mount and eject, treemap, large, duplicate and empty files, benchmark.", keywords: ["disk", "smart", "partition", "usb", "treemap", "duplicate"], needs: ["lsblk", "smartctl", "udisksctl"], page: page(() => import("./storage/Storage")) },

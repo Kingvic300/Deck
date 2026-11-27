@@ -144,13 +144,15 @@ impl Db {
     }
 }
 
-/// Show a desktop notification (notify-send) and keep it in Deck's notification center.
+/// Show a desktop notification (over D-Bus, no outside program) and keep it in Deck's
+/// notification center.
 pub fn send_notification(app: &AppHandle, title: &str, body: &str, source: &str) {
     let _ = app.state::<Db>().notify(title, body, source);
     let _ = app.emit("notification", ());
     let desktop = app.state::<Db>().setting("desktopNotifications").ok().flatten().and_then(|v| v.as_bool()).unwrap_or(true);
     if desktop {
-        let _ = exec::run("notify-send", &["--app-name=Deck", "--icon=utilities-system-monitor", title, body], exec::SHORT);
+        use tauri_plugin_notification::NotificationExt;
+        let _ = app.notification().builder().title(title).body(body).icon("deck").show();
     }
 }
 
@@ -190,9 +192,17 @@ fn parse_hm(s: &str) -> Option<(u32, u32)> {
     (h < 24 && m < 60).then_some((h, m))
 }
 
+/// Local wall-clock hour and minute, from the C library (honours the system time zone).
 fn local_hm() -> (u32, u32) {
-    let s = exec::run_ok("date", &["+%H:%M"], exec::SHORT).unwrap_or_default();
-    parse_hm(s.trim()).unwrap_or((0, 0))
+    // SAFETY: time(NULL) and localtime_r with a zeroed out-parameter are always valid.
+    unsafe {
+        let now = libc::time(std::ptr::null_mut());
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&now, &mut tm).is_null() {
+            return (0, 0);
+        }
+        (tm.tm_hour as u32, tm.tm_min as u32)
+    }
 }
 
 /// State the scheduler keeps between evaluations.

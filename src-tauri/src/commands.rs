@@ -29,6 +29,8 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("terminalTheme", |v| matches!(v.as_str(), Some("deck" | "light" | "solarized" | "contrast"))),
     ("terminalShell", |v| v.as_str().is_some_and(|s| s.starts_with('/') && s.len() < 200)),
     ("filesView", |v| matches!(v.as_str(), Some("list" | "grid"))),
+    ("downloadAction", |v| matches!(v.as_str(), Some("open" | "notify" | "off"))),
+    ("runInBackground", Value::is_boolean),
     ("dashboardWidgets", |v| v.as_array().is_some_and(|a| a.len() <= 64 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
 ];
 
@@ -210,6 +212,30 @@ pub async fn fs_dir_size(path: String) -> AppResult<tools::DirSize> {
 #[tauri::command]
 pub async fn fs_thumbnail(path: String) -> AppResult<Option<String>> {
     blocking(move || tools::thumbnail(&path)).await
+}
+
+#[tauri::command]
+pub async fn fs_save_thumbnail(path: String, data_url: String) -> AppResult<String> {
+    blocking(move || tools::save_thumbnail(&path, &data_url)).await
+}
+
+/// Sorts a file for the viewer. Opening a file is an explicit choice, so that one file is also
+/// allowed through the asset protocol even when it sits outside the default folders (a video
+/// under /usr/share, a PDF on another disk); the deny list in tauri.conf.json still applies.
+#[tauri::command]
+pub async fn fs_inspect(app: AppHandle, path: String) -> AppResult<crate::filesystem::viewer::Viewable> {
+    let v = blocking({
+        let path = path.clone();
+        move || crate::filesystem::viewer::inspect(&path)
+    })
+    .await?;
+    let _ = app.asset_protocol_scope().allow_file(&path);
+    Ok(v)
+}
+
+#[tauri::command]
+pub async fn fs_data_url(path: String) -> AppResult<String> {
+    blocking(move || crate::filesystem::viewer::data_url(&path)).await
 }
 
 #[tauri::command]

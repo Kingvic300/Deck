@@ -1,10 +1,14 @@
 // Media previews: lazy thumbnails for the grid, an inline player for the properties panel, and
 // a full-window quick look (Space) that steps through the folder with the arrow keys.
+// Video and PDF thumbnails are drawn by Deck itself (viewer/thumbs.ts).
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ExternalLink, Play, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Play, X } from "lucide-react";
 import { api, assetUrl, MEDIA } from "../../services/api";
 import { bytes } from "../../utils/format";
-import type { FileEntry, Preview } from "../../types/system";
+import type { FileEntry } from "../../types/system";
+import { Viewer } from "../viewer/Viewer";
+import { openInViewer } from "../viewer/store";
+import { drawThumbnail } from "../viewer/thumbs";
 import { cx } from "../../components/ui";
 
 export const mediaKind = (name: string): "image" | "video" | "audio" | null => (MEDIA.image.test(name) ? "image" : MEDIA.video.test(name) ? "video" : MEDIA.audio.test(name) ? "audio" : null);
@@ -24,13 +28,15 @@ export function Thumbnail({ entry, fallback }: { entry: FileEntry; fallback: Rea
         io.disconnect();
         api
           .thumbnail(entry.path)
+          // No cached thumbnail for a video or PDF: Deck draws one itself.
+          .then((p) => p ?? (kind === "video" ? drawThumbnail(entry.path, "video") : kind !== "image" ? drawThumbnail(entry.path, "pdf") : null))
           .then((p) => setSrc(p ? assetUrl(p) : null))
           .catch(() => setSrc(null));
       }
     });
     io.observe(el);
     return () => io.disconnect();
-  }, [entry.path, wanted]);
+  }, [entry.path, wanted, kind]);
   if (!wanted || src === null) return <>{fallback}</>;
   return (
     <div ref={ref} className="relative grid h-16 w-full place-items-center overflow-hidden rounded">
@@ -57,32 +63,22 @@ export function MediaView({ path, name, className, autoPlay }: { path: string; n
   return <audio key={src} src={src} controls autoPlay={autoPlay} className={cx("w-full", className)} onError={() => setFailed(true)} />;
 }
 
-/** Full-window preview. Arrow keys move through the files in the folder, Esc or Space closes. */
+/** Full-window preview with Deck's viewer. Arrow keys move through the files in the folder
+ *  (except inside a player or zoomed image), Esc or Space closes. */
 export function QuickLook({ entries, start, onClose }: { entries: FileEntry[]; start: number; onClose: () => void }) {
   const files = entries.filter((e) => e.kind === "file");
   const [i, setI] = useState(Math.max(0, files.findIndex((f) => f.path === entries[start]?.path)));
-  const [text, setText] = useState<Preview | null>(null);
-  const [thumb, setThumb] = useState<string | null>(null);
   const f = files[i];
-  const kind = f ? mediaKind(f.name) : null;
-
-  useEffect(() => {
-    setText(null);
-    setThumb(null);
-    if (!f || kind) return;
-    api.preview(f.path).then(setText).catch(() => {});
-    if (/\.pdf$/i.test(f.name)) api.thumbnail(f.path).then((t) => t && setThumb(assetUrl(t))).catch(() => {});
-  }, [f?.path]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" || e.key === " ") {
-        // Space inside a playing video would pause it; let the video have it.
-        if (e.key === " " && (e.target as HTMLElement).tagName === "VIDEO") return;
+      const inPlayer = (e.target as HTMLElement).closest?.("[data-player], input, textarea");
+      if (e.key === "Escape" || (e.key === " " && !inPlayer)) {
         e.preventDefault();
         onClose();
-      } else if (e.key === "ArrowRight") setI((x) => Math.min(files.length - 1, x + 1));
-      else if (e.key === "ArrowLeft") setI((x) => Math.max(0, x - 1));
+      } else if (inPlayer) return;
+      else if (e.key === "ArrowRight" || e.key === "ArrowDown") setI((x) => Math.min(files.length - 1, x + 1));
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") setI((x) => Math.max(0, x - 1));
       else return;
       e.stopPropagation();
     };
@@ -92,39 +88,32 @@ export function QuickLook({ entries, start, onClose }: { entries: FileEntry[]; s
 
   if (!f) return null;
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-black/85" onMouseDown={onClose}>
-      <div className="flex h-12 shrink-0 items-center gap-3 px-4 text-white" onMouseDown={(e) => e.stopPropagation()}>
-        <span className="truncate font-medium">{f.name}</span>
-        <span className="text-meta text-white/60">
-          {bytes(f.size)} · {i + 1} of {files.length}
-        </span>
-        <button type="button" onClick={() => api.open(f.path)} className="ml-auto flex items-center gap-1.5 rounded px-2 py-1 text-meta text-white/80 hover:bg-white/10">
-          <ExternalLink className="size-3.5" /> Open with default app
-        </button>
-        <button type="button" aria-label="Close" onClick={onClose} className="grid size-8 place-items-center rounded text-white/80 hover:bg-white/10">
-          <X className="size-4" />
-        </button>
-      </div>
-      <div className="relative flex min-h-0 flex-1 items-center justify-center px-16 pb-8" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-        <button type="button" aria-label="Previous file" disabled={i === 0} onMouseDown={(e) => e.stopPropagation()} onClick={() => setI(i - 1)} className="absolute left-3 grid size-10 place-items-center rounded-full text-white/70 hover:bg-white/10 disabled:opacity-20">
-          <ChevronLeft className="size-6" />
-        </button>
-        <div className="flex max-h-full max-w-full items-center justify-center" onMouseDown={(e) => e.stopPropagation()}>
-          {kind ? (
-            <MediaView path={f.path} name={f.name} autoPlay className={kind === "audio" ? "w-2xl max-w-full" : "view-max max-w-full rounded"} />
-          ) : thumb ? (
-            <img src={thumb} alt="" className="view-max rounded bg-white" />
-          ) : text?.kind === "text" ? (
-            <pre className="selectable view-max w-4xl max-w-full overflow-auto rounded bg-surface p-4 font-mono text-meta whitespace-pre-wrap text-fg">{text.text}</pre>
-          ) : text?.kind === "image" ? (
-            <img src={text.dataUrl} alt="" className="view-max" />
-          ) : (
-            <p className="text-white/70">{text ? `No preview for this kind of file (${f.name.split(".").pop()}).` : "Loading…"}</p>
-          )}
+    <div className="fixed inset-0 z-50 flex flex-col bg-black/70 p-6 backdrop-blur-sm" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="mx-auto flex min-h-0 w-full max-w-[1600px] flex-1 flex-col overflow-hidden rounded-xl border border-line-strong bg-bg shadow-2xl">
+        <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-3">
+          <button type="button" aria-label="Previous file (←)" title="Previous file (←)" disabled={i === 0} onClick={() => setI(i - 1)} className="grid size-8 place-items-center rounded-md text-fg-2 hover:bg-hover disabled:opacity-30">
+            <ChevronLeft className="size-4" />
+          </button>
+          <button type="button" aria-label="Next file (→)" title="Next file (→)" disabled={i >= files.length - 1} onClick={() => setI(i + 1)} className="grid size-8 place-items-center rounded-md text-fg-2 hover:bg-hover disabled:opacity-30">
+            <ChevronRight className="size-4" />
+          </button>
+          <span className="ml-1 truncate font-medium">{f.name}</span>
+          <span className="num shrink-0 text-meta text-fg-3">
+            {bytes(f.size)} · {i + 1} of {files.length}
+          </span>
+          <button type="button" onClick={() => { openInViewer(f.path); onClose(); }} className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta text-fg-2 hover:bg-hover hover:text-fg">
+            <Maximize2 className="size-3.5" /> Open in Viewer
+          </button>
+          <button type="button" onClick={() => api.open(f.path)} className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta text-fg-2 hover:bg-hover hover:text-fg">
+            <ExternalLink className="size-3.5" /> Default app
+          </button>
+          <button type="button" aria-label="Close (Esc)" onClick={onClose} className="grid size-8 place-items-center rounded-md text-fg-2 hover:bg-hover hover:text-fg">
+            <X className="size-4" />
+          </button>
         </div>
-        <button type="button" aria-label="Next file" disabled={i >= files.length - 1} onMouseDown={(e) => e.stopPropagation()} onClick={() => setI(i + 1)} className="absolute right-3 grid size-10 place-items-center rounded-full text-white/70 hover:bg-white/10 disabled:opacity-20">
-          <ChevronRight className="size-6" />
-        </button>
+        <div className="min-h-0 flex-1">
+          <Viewer key={f.path} path={f.path} name={f.name} autoPlay />
+        </div>
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -40,6 +40,8 @@ export type Settings = {
   dashboardWidgets: string[];
   filesShowHidden: boolean;
   filesView: "list" | "grid";
+  downloadAction: "open" | "notify" | "off";
+  runInBackground: boolean;
 };
 
 export const api = {
@@ -66,6 +68,17 @@ export const api = {
   dirSize: (path: string) => call<DirSize>("fs_dir_size", { path }),
   cancelScans: () => call<void>("fs_cancel_scans"),
   thumbnail: (path: string) => call<string | null>("fs_thumbnail", { path }),
+  saveThumbnail: (path: string, dataUrl: string) => call<string>("fs_save_thumbnail", { path, dataUrl }),
+  inspect: (path: string) => call<Viewable>("fs_inspect", { path }),
+  dataUrl: (path: string) => call<string>("fs_data_url", { path }),
+  /** Address the player streams a video or audio file from (Deck's built-in media server). */
+  mediaUrl: (path: string) => call<string>("media_url", { path }),
+  backgroundSet: (enabled: boolean) => call<void>("background_set", { enabled }),
+  pendingOpen: () => call<string | null>("pending_open"),
+  downloadFolder: () => call<string | null>("download_folder"),
+  quit: () => call<void>("app_quit"),
+  onOpenFile: (cb: (path: string) => void): Promise<UnlistenFn> => (isTauri ? listen<string>("open-file", (e) => cb(e.payload)) : Promise.resolve(() => {})),
+  onDownload: (cb: (d: Downloaded) => void): Promise<UnlistenFn> => (isTauri ? listen<Downloaded>("download-finished", (e) => cb(e.payload)) : Promise.resolve(() => {})),
   saveText: (path: string, contents: string) => call<void>("save_text", { path, contents }),
   processes: () => call<ProcessRow[]>("proc_list"),
   processDetails: (pid: number) => call<ProcessDetails>("proc_details", { pid }),

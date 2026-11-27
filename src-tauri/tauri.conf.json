@@ -22,21 +22,22 @@
         "resizable": true,
         "center": true,
         "theme": "Dark",
-        "backgroundColor": "#0b0d10",
+        "backgroundColor": "#0b0b0c",
         "dragDropEnabled": false
       }
     ],
     "security": {
       "csp": {
         "default-src": "'self'",
-        "script-src": "'self'",
+        "script-src": "'self' 'wasm-unsafe-eval'",
         "style-src": "'self' 'unsafe-inline'",
         "img-src": "'self' data: blob: asset: http://asset.localhost",
-        "font-src": "'self' data:",
-        "connect-src": "'self' ipc: http://ipc.localhost",
+        "font-src": "'self' data: asset: http://asset.localhost",
+        "connect-src": "'self' ipc: http://ipc.localhost asset: http://asset.localhost",
         "object-src": "'none'",
         "frame-src": "'none'",
-        "media-src": "'self' blob: asset: http://asset.localhost"
+        "media-src": "'self' blob: asset: http://asset.localhost http://127.0.0.1:*",
+        "worker-src": "'self' blob:"
       },
       "assetProtocol": {
         "enable": true,
@@ -85,10 +86,14 @@
           "libwebkit2gtk-4.1-0",
           "libgtk-3-0"
         ],
-        "section": "utils"
+        "section": "utils",
+        "desktopTemplate": "deck.desktop"
       },
       "appimage": {
         "bundleMediaFramework": false
+      },
+      "rpm": {
+        "desktopTemplate": "deck.desktop"
       }
     },
     "homepage": "https://github.com/Kingvic300/Deck",

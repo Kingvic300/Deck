@@ -226,7 +226,7 @@
     <div>
       <div class="label">Linux control center · free and open source</div>
       <h1>Everything your Linux machine is doing. <span>In one window.</span></h1>
-      <p class="lede">Deck brings <b>processes, services, packages, storage, network, firewall, logs, Docker and backups</b> together in one fast desktop app, so you can see what’s going on and fix it without memorising a dozen commands or opening a dozen tools.</p>
+      <p class="lede">Deck brings <b>processes, services, packages, storage, network, firewall, logs, Docker, backups and a viewer for almost any file</b> together in one fast desktop app, so you can see what’s going on and fix it without memorising a dozen commands or opening a dozen tools.</p>
       <div class="install">
         <div class="label">Install with one command</div>
         <div class="cmd big"><code>curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh">Copy</button></div>
@@ -242,7 +242,7 @@
     <dl class="spec">
       <div><dt>Latest version</dt><dd id="spec-ver">0.1.0</dd></div>
       <div><dt>Download size</dt><dd id="spec-size">—</dd></div>
-      <div><dt>Modules</dt><dd>36 in 10 sections</dd></div>
+      <div><dt>Modules</dt><dd>37 in 10 sections</dd></div>
       <div><dt>Built with</dt><dd>Rust · Tauri · React</dd></div>
       <div><dt>Updates</dt><dd>signed, automatic</dd></div>
       <div><dt>Telemetry</dt><dd>none</dd></div>
@@ -265,6 +265,7 @@
     <table class="swap">
       <thead><tr><th>Instead of</th><th>Open</th><th>What you get</th></tr></thead>
       <tbody>
+        <tr><td>evince, libreoffice, vlc</td><td>Viewer <em>· Files</em></td><td>PDFs, Word, Excel and PowerPoint files, OpenDocument, images, video, audio, code, Markdown, CSV, fonts and archives, opened inside Deck. Finished downloads open here by themselves.</td></tr>
         <tr><td>htop, kill -9</td><td>Processes <em>· Performance</em></td><td>Every process with CPU, memory and threads, a tree view, search, and end, kill, pause or renice with a confirmation.</td></tr>
         <tr><td>sensors, free -h, iostat</td><td>System Monitor <em>· Performance</em></td><td>Ten minutes of CPU, memory, disk, network, GPU and temperature history, per thread and per device.</td></tr>
         <tr><td>systemctl --failed</td><td>Services <em>· System</em></td><td>Every systemd unit and timer, what failed and why, start, stop, restart, enable at boot, and boot time analysis.</td></tr>
@@ -315,12 +316,12 @@
 
   <section id="modules" class="x">
     <div class="head">
-      <div><div class="label">Modules</div><h2>36 modules, all of them working.</h2></div>
+      <div><div class="label">Modules</div><h2>37 modules, all of them working.</h2></div>
       <p>Every module reads the real system. If your hardware doesn’t report something, such as fan speed or battery cycles, Deck says so instead of showing a made-up number. You can turn off any module you don’t need.</p>
     </div>
     <div class="sections">
       <div class="sec"><h3>Overview <span>2</span></h3><ul><li>Dashboard</li><li>Command Center</li></ul></div>
-      <div class="sec"><h3>Files <span>4</span></h3><ul><li>File Manager</li><li>Trash</li><li>File Search</li><li>Storage Manager</li></ul></div>
+      <div class="sec"><h3>Files <span>5</span></h3><ul><li>File Manager</li><li>Viewer</li><li>Trash</li><li>File Search</li><li>Storage Manager</li></ul></div>
       <div class="sec"><h3>Performance <span>3</span></h3><ul><li>System Monitor</li><li>Processes</li><li>Hardware</li></ul></div>
       <div class="sec"><h3>System <span>5</span></h3><ul><li>Applications</li><li>Services</li><li>Startup Manager</li><li>Updates</li><li>Power Manager</li></ul></div>
       <div class="sec"><h3>Network <span>3</span></h3><ul><li>Network Manager</li><li>Diagnostics</li><li>Bluetooth</li></ul></div>

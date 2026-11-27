@@ -16,6 +16,13 @@ type Tab = { id: number; left: string; right: string };
 let saved: { tabs: Tab[]; active: number; dual: boolean } | null = null;
 let nextId = 1;
 
+/** Opens `dir` in a new file manager tab and switches to it. */
+export function showInFiles(dir: string) {
+  const tab = { id: nextId++, left: dir, right: dir };
+  saved = { tabs: [...(saved?.tabs ?? []), tab], active: tab.id, dual: saved?.dual ?? false };
+  navigate("files");
+}
+
 const baseName = (p: string) => (p === "/" ? "/" : (p.split("/").pop() ?? p));
 
 export default function FileManager({ initial }: { initial?: "trash" }) {

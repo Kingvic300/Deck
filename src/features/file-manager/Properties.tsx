@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react";
 import { Calculator, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
-import type { DirSize, FileEntry, FileProperties, Preview } from "../../types/system";
+import type { DirSize, FileEntry, FileProperties } from "../../types/system";
 import { bytes, fmtDate } from "../../utils/format";
 import { Button } from "../../components/ui";
 import { typeLabel } from "./icons";
-import { MediaView, mediaKind } from "./Media";
+import { Viewer } from "../viewer/Viewer";
+import { openInViewer } from "../viewer/store";
 
 type Algo = "md5" | "sha256" | "sha512";
 
 export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry | null; folder: string | null; onClose: () => void }) {
   const target = entry?.path ?? folder;
   const [props, setProps] = useState<FileProperties | null>(null);
-  const [preview, setPreview] = useState<Preview | null>(null);
   const [size, setSize] = useState<DirSize | "loading" | null>(null);
   const [sums, setSums] = useState<Partial<Record<Algo, string>>>({});
   const [error, setError] = useState<string | null>(null);
@@ -21,7 +21,6 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
     if (!target) return;
     let alive = true;
     setError(null);
-    setPreview(null);
     setSize(null);
     setSums({});
     api
@@ -29,9 +28,6 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
       .then((p) => {
         if (!alive) return;
         setProps(p);
-        // Previews load only for the selected file and are dropped when the selection changes.
-        // Images, video and audio stream through the asset protocol instead.
-        if (p.entry.kind === "file" && !mediaKind(p.entry.name)) api.preview(target).then((pv) => alive && setPreview(pv)).catch(() => {});
       })
       .catch((e) => alive && setError(errorMessage(e)));
     return () => {
@@ -80,20 +76,17 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
       </div>
       {error && <p className="text-bad">{error}</p>}
 
-      {props?.entry.kind === "file" && mediaKind(props.entry.name) && (
+      {props?.entry.kind === "file" && (
         <div className="mb-4">
-          <MediaView path={props.entry.path} name={props.entry.name} className="max-h-64 w-full rounded border border-line bg-raised" />
-          <p className="mt-1 text-meta text-fg-3">Space opens a large preview.</p>
+          <Viewer key={props.entry.path} path={props.entry.path} name={props.entry.name} compact />
+          <p className="mt-1.5 flex gap-3 text-meta text-fg-3">
+            <span>Space: large preview</span>
+            <button type="button" className="text-accent hover:underline" onClick={() => openInViewer(props.entry.path)}>
+              Open in Viewer
+            </button>
+          </p>
         </div>
       )}
-      {preview?.kind === "image" && <img src={preview.dataUrl} alt="" className="mb-4 max-h-64 w-full rounded border border-line bg-raised object-contain" />}
-      {preview?.kind === "text" && (
-        <pre className="selectable mb-4 max-h-72 overflow-auto rounded border border-line bg-raised p-2 font-mono text-meta whitespace-pre-wrap text-fg-2">
-          {preview.text || "(empty file)"}
-          {preview.truncated && "\n… (preview shows the first 256 KiB)"}
-        </pre>
-      )}
-      {preview?.kind === "tooLarge" && <p className="mb-4 text-meta text-fg-3">Too large to preview ({bytes(preview.size)}).</p>}
 
       <dl className="space-y-2">
         {rows

@@ -4,12 +4,14 @@ mod cleanup;
 mod commands;
 mod database;
 mod developer;
+mod downloads;
 mod environment;
 mod error;
 mod exec;
 mod filesystem;
 mod hardware;
 mod logs;
+mod media_server;
 mod monitoring;
 mod network;
 mod packages;
@@ -42,7 +44,13 @@ fn show_main(app: &tauri::AppHandle) {
 pub fn run() {
     tauri::Builder::default()
         // A second launch focuses the running window instead of starting another copy.
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
+        // A second launch focuses the running window instead of starting another copy; a file
+        // passed to it ("Open with Deck", `deck file`) opens in the viewer.
+        .plugin(tauri_plugin_single_instance::init(|app, args, cwd| match downloads::file_arg(&args, &cwd) {
+            Some(path) => downloads::open_in_viewer(app, &path),
+            None => show_main(app),
+        }))
+        .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
@@ -67,9 +75,36 @@ pub fn run() {
 
             // Deck draws its own navigation; no native menu bar.
             app.remove_menu()?;
+
+            let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_else(|_| "/".into());
+            let args: Vec<String> = std::env::args().collect();
+            app.manage(downloads::PendingOpen(std::sync::Mutex::new(downloads::file_arg(&args, &cwd))));
+            downloads::spawn(app.handle().clone());
+            app.manage(media_server::MediaServer::start()?);
+            // A login start with --background runs without a window until Deck is opened.
+            if downloads::started_in_background() {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+            }
             Ok(())
         })
+        // With "keep running in the background" on, closing the window hides it; Deck keeps
+        // watching Downloads and a launch from the menu brings it back.
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "main" && downloads::run_in_background(window.app_handle()) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
+            downloads::background_set,
+            downloads::pending_open,
+            downloads::download_folder,
+            downloads::app_quit,
+            media_server::media_url,
             commands::get_environment,
             commands::metrics_latest,
             commands::metrics_history,
@@ -93,6 +128,9 @@ pub fn run() {
             commands::fs_dir_size,
             commands::fs_cancel_scans,
             commands::fs_thumbnail,
+            commands::fs_save_thumbnail,
+            commands::fs_inspect,
+            commands::fs_data_url,
             commands::save_text,
             processes::proc_list,
             processes::proc_details,

@@ -4,6 +4,7 @@
 
 pub mod tools;
 pub mod trash;
+pub mod viewer;
 
 use std::collections::HashMap;
 use std::fs::{self, Metadata};

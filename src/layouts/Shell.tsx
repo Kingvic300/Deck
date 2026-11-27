@@ -8,6 +8,8 @@ import Planned from "../features/planned/Planned";
 import { useRoute } from "../hooks/useRoute";
 import { UpdateBanner } from "../services/updater";
 import { useSettings } from "../stores/settings";
+import { api, isTauri } from "../services/api";
+import { openInViewer } from "../features/viewer/store";
 
 /** A crash in one module must not take down the whole app. */
 class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { error: Error | null }> {
@@ -51,6 +53,13 @@ export function Shell() {
   const off = settings.disabledModules.includes(mod.id);
   const Page = off ? undefined : mod.page;
   useEffect(() => rememberRoute(mod.id, mod.section), [mod]);
+  useEffect(() => {
+    if (!isTauri) return;
+    api.pendingOpen().then((p) => p && openInViewer(p)).catch(() => {});
+    let un: (() => void) | undefined;
+    api.onOpenFile(openInViewer).then((u) => (un = u));
+    return () => un?.();
+  }, []);
 
   return (
     <div className="flex h-full">
