@@ -38,7 +38,8 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Browse, breadcrumbs, history, places, devices with free space | Verified | |
 | Tabs, dual pane, drag and drop (Ctrl to copy) | Implemented | |
 | Create, rename, copy, cut, paste, move to Trash | Tested | Never overwrites; "(copy)" suffix |
-| Properties, permissions, owner, inode; text and image preview | Verified | |
+| Properties, permissions, owner, inode; text, image, video and audio preview | Verified | |
+| Grid thumbnails (images, video via ffmpeg, PDF via pdftoppm), Space quick look | Tested | Video thumbnail test with an ffmpeg-generated clip |
 | Checksums MD5, SHA-256, SHA-512 | Tested | |
 | Archives: create and extract zip, tar, tar.gz | Tested | Path traversal refused by the zip and tar crates |
 | Folder size | Tested | Cancellable |
@@ -125,7 +126,7 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Feature | Status | Notes |
 | :-- | :-- | :-- |
 | Terminal: PTY, tabs, split panes, find, copy/paste, themes, font size, shell choice | Verified | Sessions survive switching modules |
-| Clipboard history: opt-in, local, password managers excluded, pin, clear | Implemented | Off by default |
+| Clipboard history: text and images, opt-in, local, password managers excluded, pin, viewer | Verified | Screenshot copied with xfce4-screenshooter was recorded |
 | Screenshots (xfce4-screenshooter, gnome-screenshot, spectacle, scrot, import, grim) | Implemented | |
 | Screen recording (ffmpeg, X11) | Implemented | |
 | Calculator, unit converter | Tested | `npm test` |
@@ -133,6 +134,14 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Workspaces | Live | wmctrl when installed, otherwise xdotool and xprop |
 | Automation: rules, triggers, actions, cooldown, history, defaults | Tested | 3 default alert rules |
 | Notifications center, desktop notifications, bell | Implemented | |
+
+## Resource use
+
+Measured on the test machine over 20 s with a live page open, at the default 2 s interval, in the
+unoptimized development build: the Deck process used about 4% of one CPU core and 270 MB of
+resident memory; the WebKit page process about 7% and 390 MB. Sampling stops while the window is
+hidden or minimized unless background monitoring is turned on, and slow sources (updates, Docker
+stats, workspaces) refresh on longer intervals. Release builds are smaller and faster.
 
 ## Known gaps
 
