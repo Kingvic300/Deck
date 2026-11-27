@@ -3,178 +3,408 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Download Deck</title>
-<meta name="description" content="Deck is a free, open-source Linux control center: live system monitor, file manager and trash, with services, packages, network, security and developer tools on the way. Download it for Debian, Ubuntu, Kali, Mint or any distribution.">
+<title>Deck: the Linux control center</title>
+<meta name="description" content="Deck is a free, open-source control center for the Linux desktop. Processes, services, packages, storage, network, firewall, logs, Docker, backups and a terminal in one fast window, for people who would rather not juggle a dozen commands and tools.">
+<meta property="og:title" content="Deck: the Linux control center">
+<meta property="og:description" content="Everything your Linux machine is doing, in one window. Free and open source.">
+<meta property="og:image" content="https://kingvic300.github.io/Deck/screenshot.png">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="icon" href="logo.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/mona-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  /* Same tokens as the app (src/styles.css). */
+  @font-face { font-family: "Mona Sans"; src: url(fonts/mona-sans-latin-wght-normal.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+  @font-face { font-family: "JetBrains Mono"; src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2"); font-weight: 100 800; font-display: swap; }
+
+  /* The app's own tokens (src/styles.css). */
   :root {
-    --bg: #0b0d10; --chrome: #0e1116; --surface: #11161d; --raised: #171e27; --hover: #1d2631;
-    --line-soft: #161c24; --line: #1f2731; --line-strong: #2c3744;
-    --fg: #e6edf3; --fg-2: #9ba7b4; --fg-3: #6a7684;
-    --accent: #3cc8dc; --accent-hover: #62d5e6; --on-accent: #04171c; --accent-soft: rgba(60, 200, 220, .13);
-    --mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+    --bg: #0b0b0c; --chrome: #101011; --surface: #151516; --raised: #1c1c1e; --hover: #232325;
+    --line-soft: #1d1d1f; --line: #27272a; --line-strong: #36363a;
+    --fg: #ededee; --fg-2: #a6a6ab; --fg-3: #7d7d84;
+    --accent: #3cc8dc; --accent-hover: #6ad8e8; --on-accent: #04171c;
+    --ok: #4fbf8b; --warn: #e2b25b;
+    --sans: "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+    --mono: "JetBrains Mono", ui-monospace, monospace;
+    --pad: clamp(20px, 4vw, 72px);
   }
   * { box-sizing: border-box; }
-  html { background: var(--bg); color: var(--fg); color-scheme: dark; }
-  body { margin: 0; font: 15px/1.55 Inter, Cantarell, "Noto Sans", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
-  a { color: var(--accent); }
-  code { font-family: var(--mono); font-size: 13px; }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
-  .wrap { width: 100%; max-width: 1280px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
+  html { background: var(--bg); color: var(--fg); color-scheme: dark; scroll-behavior: smooth; scroll-padding-top: 72px; }
+  body { margin: 0; font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  code, .mono { font-family: var(--mono); }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+  ::selection { background: rgba(60, 200, 220, .3); }
+  .x { padding-inline: var(--pad); }
+  .label { font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); }
 
-  .top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; color: var(--fg); text-decoration: none; }
-  .brand img { width: 28px; height: 28px; }
-  nav a { color: var(--fg-2); text-decoration: none; margin-left: 22px; font-size: 14px; }
-  nav a:hover { color: var(--fg); }
+  /* Header */
+  .top { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; gap: 32px; height: 60px; background: rgba(11, 11, 12, .82); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid transparent; transition: border-color .2s; }
+  .top.scrolled { border-bottom-color: var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 17px; text-decoration: none; letter-spacing: -.01em; }
+  .brand img { width: 26px; height: 26px; }
+  .top nav { display: flex; gap: 26px; font-size: 14px; }
+  .top nav a { color: var(--fg-2); text-decoration: none; }
+  .top nav a:hover { color: var(--fg); }
+  .top .end { margin-left: auto; display: flex; align-items: center; gap: 16px; font-size: 14px; }
+  .ver { font: 13px var(--mono); color: var(--fg-3); }
+  .gh { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; color: var(--fg); text-decoration: none; }
+  .gh:hover { border-color: var(--line-strong); background: var(--surface); }
+  .gh svg { width: 16px; height: 16px; }
 
-  .hero { padding: 48px 0 40px; max-width: 760px; }
-  h1 { font-size: clamp(32px, 4vw, 54px); line-height: 1.08; letter-spacing: -.025em; margin: 0; font-weight: 680; }
-  .lede { color: var(--fg-2); font-size: clamp(16px, 1.2vw, 18px); max-width: 60ch; margin: 18px 0 28px; }
-  .primary { display: inline-flex; align-items: center; gap: 10px; background: var(--accent); color: var(--on-accent); font-weight: 650; padding: 12px 18px; border-radius: 8px; text-decoration: none; font-size: 16px; }
+  /* Hero */
+  .hero { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(300px, 1fr); gap: clamp(32px, 6vw, 120px); align-items: end; padding-top: clamp(56px, 9vw, 128px); padding-bottom: clamp(40px, 5vw, 72px); }
+  h1 { font-size: clamp(42px, 6.4vw, 104px); line-height: .98; letter-spacing: -.045em; font-weight: 640; margin: 22px 0 0; text-wrap: balance; }
+  h1 span { color: var(--fg-3); }
+  .lede { font-size: clamp(17px, 1.35vw, 20px); color: var(--fg-2); max-width: 46ch; margin: 28px 0 36px; }
+  .lede b { color: var(--fg); font-weight: 560; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+  .primary { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; background: var(--accent); color: var(--on-accent); font-weight: 640; font-size: 16px; border-radius: 10px; text-decoration: none; }
   .primary:hover { background: var(--accent-hover); }
   .primary svg { width: 18px; height: 18px; }
-  .meta { color: var(--fg-3); font-size: 13px; margin-top: 12px; }
-  .meta a { color: var(--fg-2); }
+  .primary small { font: 500 13px var(--mono); opacity: .7; }
+  .cmd { display: inline-flex; align-items: center; height: 50px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font: 14px var(--mono); color: var(--fg-2); overflow: hidden; max-width: 100%; }
+  .cmd code { flex: 1; min-width: 0; padding: 0 6px 0 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .cmd code::before { content: "$ "; color: var(--fg-3); }
+  .copy { flex: none; height: 100%; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--fg-3); font: 500 12px var(--mono); cursor: pointer; }
+  .copy:hover { color: var(--fg); background: var(--raised); }
+  .copy.done { color: var(--ok); }
+  .fine { margin: 16px 0 0; color: var(--fg-3); font-size: 14px; }
+  .fine a { color: var(--fg-2); }
 
-  .shot { display: block; width: 100%; border-radius: 10px; border: 1px solid var(--line-strong); margin: 8px 0 72px; box-shadow: 0 30px 60px -30px rgba(0,0,0,.9); }
+  .spec { margin: 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .spec div { display: flex; justify-content: space-between; gap: 24px; padding: 13px 0; border-bottom: 1px solid var(--line-soft); }
+  .spec dt { color: var(--fg-3); }
+  .spec dd { margin: 0; font-family: var(--mono); font-size: 13px; text-align: right; }
 
-  section { padding: 56px 0; border-top: 1px solid var(--line-soft); }
-  h2 { font-size: 22px; letter-spacing: -.015em; margin: 0 0 6px; font-weight: 650; }
-  .sub { color: var(--fg-2); margin: 0 0 24px; }
+  /* Screenshot */
+  .stage { padding-bottom: clamp(72px, 9vw, 140px); }
+  .window { border: 1px solid var(--line-strong); border-radius: 14px; overflow: hidden; background: var(--chrome); box-shadow: 0 50px 120px -40px rgba(0, 0, 0, .95), 0 0 0 6px rgba(255, 255, 255, .02); }
+  .window-bar { display: flex; align-items: center; gap: 7px; height: 34px; padding: 0 14px; border-bottom: 1px solid var(--line); }
+  .window-bar i { width: 11px; height: 11px; border-radius: 50%; background: var(--line-strong); }
+  .window-bar span { margin-left: 10px; font: 12px var(--mono); color: var(--fg-3); }
+  .window img { display: block; width: 100%; height: auto; }
 
-  .files { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
-  .file { display: block; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; color: var(--fg); text-decoration: none; }
-  .file:hover { border-color: var(--line-strong); background: var(--raised); }
-  .file b { display: block; font-size: 15px; font-weight: 620; }
-  .file span { display: block; color: var(--fg-2); font-size: 13.5px; margin: 2px 0 10px; }
-  .file code { color: var(--fg-3); }
-  .file em { float: right; font-style: normal; color: var(--fg-3); font-size: 13px; }
-  .empty { color: var(--fg-3); font-size: 14px; margin: 0; }
+  /* Sections */
+  section { border-top: 1px solid var(--line); padding-block: clamp(64px, 8vw, 128px); }
+  .head { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.55fr); gap: clamp(32px, 6vw, 120px); margin-bottom: clamp(40px, 5vw, 72px); }
+  h2 { font-size: clamp(30px, 3.4vw, 54px); line-height: 1.04; letter-spacing: -.035em; font-weight: 620; margin: 16px 0 0; text-wrap: balance; }
+  .head p { margin: 0; align-self: end; color: var(--fg-2); font-size: clamp(16px, 1.2vw, 18px); max-width: 60ch; }
 
-  .modules { display: grid; grid-template-columns: repeat(2, 1fr); gap: 0 48px; }
-  .mod { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 14px 0; border-bottom: 1px solid var(--line-soft); }
-  .mod b { font-size: 15px; font-weight: 620; }
-  .mod span { grid-column: 1 / -1; color: var(--fg-2); font-size: 14px; }
-  .tag { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 5px; align-self: center; }
-  .tag.ready { color: var(--accent); background: var(--accent-soft); }
-  .tag.next { color: var(--fg-3); background: var(--raised); }
+  /* What it does: the commands it replaces */
+  .swap { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .swap th { text-align: left; font: 500 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--fg-3); padding: 0 0 14px; border-bottom: 1px solid var(--line); }
+  .swap td { padding: 16px 24px 16px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; }
+  .swap td:first-child { width: 34%; font: 14px var(--mono); color: var(--fg-2); white-space: nowrap; }
+  .swap td:nth-child(2) { width: 26%; font-weight: 560; }
+  .swap td:nth-child(2) em { font-style: normal; color: var(--fg-3); font-weight: 400; }
+  .swap td:last-child { color: var(--fg-2); padding-right: 0; }
+  .swap tr:hover td { background: linear-gradient(90deg, transparent, var(--surface) 20%, var(--surface) 80%, transparent); }
 
-  .facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 28px; }
-  .fact b { display: block; font-size: 15px; font-weight: 620; margin-bottom: 4px; }
-  .fact span { color: var(--fg-2); font-size: 14px; }
+  /* Who it's for */
+  .people { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--line); }
+  .person { padding: 32px 32px 8px 0; }
+  .person + .person { padding-left: 32px; border-left: 1px solid var(--line-soft); }
+  .person h3 { font-size: 20px; letter-spacing: -.02em; font-weight: 600; margin: 18px 0 10px; }
+  .person p { margin: 0 0 18px; color: var(--fg-2); font-size: 15px; }
+  .person ul { margin: 0; padding: 0; list-style: none; font: 13px/1.9 var(--mono); color: var(--fg-3); }
+  .person li::before { content: "→ "; color: var(--accent); }
+  .notfor { margin-top: 48px; padding: 22px 0 0; border-top: 1px solid var(--line-soft); color: var(--fg-3); font-size: 15px; max-width: 90ch; }
+  .notfor b { color: var(--fg-2); font-weight: 560; }
 
-  .release { padding: 18px 0; border-bottom: 1px solid var(--line-soft); }
-  .release-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-  .release h3 { margin: 0; font-size: 16px; font-weight: 620; }
-  .release time { color: var(--fg-3); font-size: 13px; }
-  .notes { color: var(--fg-2); font-size: 14px; white-space: pre-wrap; margin: 8px 0 12px; max-width: 75ch; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chips a { font-size: 12.5px; padding: 4px 9px; border-radius: 6px; background: var(--raised); color: var(--fg); text-decoration: none; }
-  .chips a:hover { background: var(--hover); }
-  footer { color: var(--fg-3); font-size: 13px; padding: 32px 0 56px; border-top: 1px solid var(--line-soft); }
-  footer a { color: var(--fg-2); }
+  /* Modules */
+  .sections { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-top: 1px solid var(--line); border-left: 1px solid var(--line-soft); }
+  .sec { padding: 24px 24px 28px; border-right: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+  .sec h3 { margin: 0 0 14px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+  .sec h3 span { font: 12px var(--mono); color: var(--fg-3); font-weight: 400; }
+  .sec ul { margin: 0; padding: 0; list-style: none; font-size: 14px; color: var(--fg-2); line-height: 1.95; }
 
-  @media (max-width: 860px) {
-    .files, .modules { grid-template-columns: 1fr; }
-    .facts { grid-template-columns: repeat(2, 1fr); }
-    nav a:not(:last-child) { display: none; }
+  /* Principles */
+  .rules { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(24px, 3vw, 56px); }
+  .rule { border-top: 1px solid var(--line-strong); padding-top: 20px; }
+  .rule b { display: block; font-size: 17px; font-weight: 600; letter-spacing: -.01em; margin-bottom: 8px; }
+  .rule p { margin: 0; color: var(--fg-2); font-size: 15px; }
+
+  /* Downloads */
+  .files { border-top: 1px solid var(--line); }
+  .file { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr) 80px minmax(0, 1.6fr) auto; gap: 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
+  .file b { font-size: 17px; font-weight: 600; display: block; }
+  .file .for { color: var(--fg-3); font-size: 14px; }
+  .file .name, .file .size { font: 13px var(--mono); color: var(--fg-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .file .size { color: var(--fg-3); text-align: right; }
+  .file .cmd { height: 40px; font-size: 13px; width: 100%; }
+  .get { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border-radius: 8px; border: 1px solid var(--line-strong); text-decoration: none; font-weight: 560; font-size: 14px; white-space: nowrap; }
+  .get:hover { background: var(--raised); }
+  .file.best .get { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .file.best .get:hover { background: var(--accent-hover); }
+  .after { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3vw, 56px); margin-top: 48px; color: var(--fg-2); font-size: 15px; }
+  .after b { display: block; color: var(--fg); font-weight: 600; margin-bottom: 6px; }
+  .after p { margin: 0; }
+  .empty { color: var(--fg-3); padding: 20px 0; margin: 0; }
+
+  /* Releases */
+  .release { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr); gap: 32px; padding: 28px 0; border-bottom: 1px solid var(--line-soft); }
+  .release:first-child { border-top: 1px solid var(--line); }
+  .release h3 { margin: 0; font: 600 18px var(--mono); letter-spacing: -.02em; }
+  .release time { display: block; margin-top: 4px; color: var(--fg-3); font-size: 14px; }
+  .notes { color: var(--fg-2); font-size: 15px; white-space: pre-wrap; margin: 0 0 14px; max-width: 80ch; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips a { font: 12.5px var(--mono); padding: 6px 10px; border-radius: 6px; border: 1px solid var(--line); text-decoration: none; color: var(--fg-2); }
+  .chips a:hover { color: var(--fg); border-color: var(--line-strong); }
+
+  /* Footer */
+  footer { border-top: 1px solid var(--line); padding-block: 56px 64px; display: grid; grid-template-columns: 1fr auto; gap: 32px; align-items: end; }
+  .sign { font-size: clamp(40px, 7vw, 120px); font-weight: 650; letter-spacing: -.05em; line-height: .9; color: var(--fg); display: flex; align-items: center; gap: .18em; }
+  .sign img { width: .8em; height: .8em; }
+  footer nav { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14px; color: var(--fg-2); justify-content: flex-end; }
+  footer nav a { text-decoration: none; }
+  footer nav a:hover { color: var(--fg); }
+  footer p { grid-column: 1 / -1; margin: 0; color: var(--fg-3); font-size: 13px; }
+
+  @media (max-width: 1200px) {
+    .sections { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .people { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .person:nth-child(3) { padding-left: 0; border-left: 0; }
+    .file { grid-template-columns: minmax(160px, 1fr) 80px minmax(0, 1.6fr) auto; }
+    .file .name { display: none; }
   }
-  @media (max-width: 520px) { .facts { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: no-preference) { .file, .primary, .chips a { transition: background .15s, border-color .15s; } }
+  @media (max-width: 900px) {
+    .top nav { display: none; }
+    .hero, .head { grid-template-columns: 1fr; }
+    .rules, .after { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .swap td:first-child { white-space: normal; }
+    .file { grid-template-columns: 1fr auto; }
+    .file .size, .file .cmd { display: none; }
+    .release { grid-template-columns: 1fr; gap: 12px; }
+  }
+  @media (max-width: 640px) {
+    .people, .rules, .after { grid-template-columns: 1fr; }
+    .sections { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sec { padding: 18px 16px 20px; }
+    .person, .person + .person { padding-left: 0; border-left: 0; }
+    .swap thead { display: none; }
+    .swap td { display: block; width: auto !important; padding: 0; border: 0; }
+    .swap tr { display: block; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
+    .swap td:nth-child(2) { margin-top: 6px; }
+    .hero .cmd { display: none; }
+    .ver { display: none; }
+    footer { grid-template-columns: 1fr; }
+    footer nav { justify-content: flex-start; }
+  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header class="top">
-    <a class="brand" href="./"><img src="logo.svg" alt="">Deck</a>
-    <nav><a href="#download">Download</a><a href="#releases">Releases</a><a href="https://github.com/Kingvic300/Deck">Source code</a><a href="https://buymeacoffee.com/kingvic300">Donate</a></nav>
-  </header>
 
-  <div class="hero">
-    <h1>One place to see and manage your Linux machine.</h1>
-    <p class="lede">Live CPU, memory, disk, network, sensor and battery readings from the kernel itself, plus a file manager that shares the same Trash as your desktop. Built with Rust, light on resources, and honest about what your hardware does and doesn’t report.</p>
-    <a id="cta" class="primary" href="https://github.com/Kingvic300/Deck/releases/latest">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
-      <span id="cta-label">Download Deck</span>
-    </a>
-    <p class="meta" id="cta-meta">Free and open source. For Debian, Ubuntu, Kali, Linux Mint or any distribution.</p>
+<header class="top x" id="top">
+  <a class="brand" href="./"><img src="logo.svg" alt="">Deck</a>
+  <nav aria-label="Page">
+    <a href="#what">What it does</a>
+    <a href="#who">Who it’s for</a>
+    <a href="#modules">Modules</a>
+    <a href="#download">Download</a>
+    <a href="#releases">Releases</a>
+  </nav>
+  <div class="end">
+    <span class="ver" id="ver"></span>
+    <a class="gh" href="https://github.com/Kingvic300/Deck"><svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>Source</a>
+  </div>
+</header>
+
+<main>
+  <div class="hero x">
+    <div>
+      <div class="label">Linux control center · free and open source</div>
+      <h1>Everything your Linux machine is doing. <span>In one window.</span></h1>
+      <p class="lede">Deck brings <b>processes, services, packages, storage, network, firewall, logs, Docker and backups</b> together in one fast desktop app, so you can see what’s going on and fix it without memorising a dozen commands or opening a dozen tools.</p>
+      <div class="actions">
+        <a id="cta" class="primary" href="https://github.com/Kingvic300/Deck/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
+          <span id="cta-label">Download for Linux</span> <small id="cta-size"></small>
+        </a>
+        <div class="cmd" id="hero-cmd" hidden><code></code><button class="copy" type="button">Copy</button></div>
+      </div>
+      <p class="fine" id="cta-meta">.deb for Debian, Ubuntu, Kali and Mint · AppImage for any distribution · .rpm for Fedora and openSUSE. <a href="#download">All downloads</a></p>
+    </div>
+    <dl class="spec">
+      <div><dt>Latest version</dt><dd id="spec-ver">0.1.0</dd></div>
+      <div><dt>Download size</dt><dd id="spec-size">—</dd></div>
+      <div><dt>Modules</dt><dd>36 in 10 sections</dd></div>
+      <div><dt>Built with</dt><dd>Rust · Tauri · React</dd></div>
+      <div><dt>Updates</dt><dd>signed, automatic</dd></div>
+      <div><dt>Telemetry</dt><dd>none</dd></div>
+      <div><dt>License</dt><dd>MIT</dd></div>
+    </dl>
   </div>
 
-  <img class="shot" src="screenshot.png" alt="Deck's System Monitor showing ten minutes of CPU history with per-thread usage, frequency, load and temperature on a Kali Linux laptop" width="1916" height="1046">
-</div>
-
-<section id="download">
-  <div class="wrap">
-    <h2>Download</h2>
-    <p class="sub" id="version-line">Pick the package for your distribution.</p>
-    <div class="files" id="files"><p class="empty">Loading…</p></div>
-    <p class="meta" style="margin-top:16px">Already installed? Deck updates itself. Each update is signed and only installs if the signature checks out.</p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>What’s inside</h2>
-    <p class="sub">Deck ships a module only when it works against the real system. Everything else is listed as coming.</p>
-    <div class="modules">
-      <div class="mod"><b>Dashboard</b><i class="tag ready">Ready</i><span>CPU per thread, memory and pressure, storage, disk latency, network, temperatures, fans and battery health. Rearrange and hide blocks.</span></div>
-      <div class="mod"><b>File manager and Trash</b><i class="tag ready">Ready</i><span>Browse every folder, open with your default apps, create, rename, copy, move, properties with permissions and owners. Restore or delete trashed items.</span></div>
-      <div class="mod"><b>Command Center</b><i class="tag ready">Ready</i><span>Ctrl+Space jumps to any module or runs an action from the keyboard.</span></div>
-      <div class="mod"><b>Storage and processes</b><i class="tag next">Coming</i><span>SMART health, treemap, large and duplicate files, process tree and signals.</span></div>
-      <div class="mod"><b>Packages, services and updates</b><i class="tag next">Coming</i><span>APT, Flatpak and Snap; systemd units, timers and boot analysis; pending and security updates.</span></div>
-      <div class="mod"><b>Network, security and developer tools</b><i class="tag next">Coming</i><span>Ports and connections, UFW, permission audits, Git, SSH, Docker and toolchain detection.</span></div>
+  <div class="stage x">
+    <div class="window">
+      <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>Deck · Overview</span></div>
+      <img src="screenshot.png" alt="Deck's dashboard on a Kali Linux laptop: CPU, memory, disk, temperature, network and battery readings across the top, then CPU history, network throughput, storage, the busiest processes, every temperature sensor and battery health" width="1916" height="1046">
     </div>
   </div>
-</section>
 
-<section>
-  <div class="wrap facts">
-    <div class="fact"><b>Reads the real system</b><span>Numbers come from /proc and /sys. Missing sensors say so instead of showing made-up values.</span></div>
-    <div class="fact"><b>Light</b><span>One sampling thread, paused while the window is hidden. You choose the interval.</span></div>
-    <div class="fact"><b>Asks before it changes anything</b><span>No generic shell access. Privileged actions go through Polkit, and every change is logged.</span></div>
-    <div class="fact"><b>Open source</b><span>MIT licensed. No telemetry; the only network request is the update check.</span></div>
-  </div>
-</section>
+  <section id="what" class="x">
+    <div class="head">
+      <div><div class="label">What it does</div><h2>The tools you already use, finally in one place.</h2></div>
+      <p>Linux can tell you everything about your machine, but the answers are spread across terminal commands, config files and single-purpose apps. Deck reads the same sources those tools read (<code>/proc</code>, <code>/sys</code>, systemd, the journal, your package managers) and puts the answers side by side, with the actions next to them. Some of what it replaces:</p>
+    </div>
+    <table class="swap">
+      <thead><tr><th>Instead of</th><th>Open</th><th>What you get</th></tr></thead>
+      <tbody>
+        <tr><td>htop, kill -9</td><td>Processes <em>· Performance</em></td><td>Every process with CPU, memory and threads, a tree view, search, and end, kill, pause or renice with a confirmation.</td></tr>
+        <tr><td>sensors, free -h, iostat</td><td>System Monitor <em>· Performance</em></td><td>Ten minutes of CPU, memory, disk, network, GPU and temperature history, per thread and per device.</td></tr>
+        <tr><td>systemctl --failed</td><td>Services <em>· System</em></td><td>Every systemd unit and timer, what failed and why, start, stop, restart, enable at boot, and boot time analysis.</td></tr>
+        <tr><td>apt list --upgradable</td><td>Updates <em>· System</em></td><td>Pending APT, Flatpak and Snap updates in one list, with security updates marked.</td></tr>
+        <tr><td>du -sh *, ncdu, smartctl -a</td><td>Storage Manager <em>· Files</em></td><td>What fills your disk as a treemap, large and duplicate files, drive health from SMART, and a disk speed test.</td></tr>
+        <tr><td>ss -tulpn</td><td>Network Manager <em>· Network</em></td><td>Which programs listen on which ports, every open connection, Wi-Fi networks and devices on your network.</td></tr>
+        <tr><td>sudo ufw status</td><td>Firewall <em>· Security</em></td><td>Turn the firewall on, see and add rules, alongside an audit of risky settings and files with special permissions.</td></tr>
+        <tr><td>journalctl -p err -b</td><td>Logs <em>· Maintenance</em></td><td>The system journal filtered by severity, boot, unit and time, live as it’s written, plus readable log files.</td></tr>
+        <tr><td>docker ps</td><td>Docker <em>· Developer</em></td><td>Containers, images and volumes, with start, stop, logs and cleanup.</td></tr>
+        <tr><td>restic, borg</td><td>Backup and Recovery <em>· Maintenance</em></td><td>Scheduled backup jobs with the password kept in your system keyring, and a history of every run.</td></tr>
+      </tbody>
+    </table>
+  </section>
 
-<section id="releases">
-  <div class="wrap">
-    <h2>Releases</h2>
-    <p class="sub">What changed in each version.</p>
+  <section id="who" class="x">
+    <div class="head">
+      <div><div class="label">Who it’s for</div><h2>For anyone who runs Linux on the machine in front of them.</h2></div>
+      <p>Deck is a desktop app for your own computer: a laptop or workstation running Debian, Ubuntu, Kali, Mint, Fedora or another distribution. It suits beginners and experts for different reasons.</p>
+    </div>
+    <div class="people">
+      <div class="person">
+        <div class="label">01</div>
+        <h3>People new to Linux</h3>
+        <p>Coming from Windows or macOS and missing Task Manager and Control Panel. Deck gives you one place to look, explains what each setting does, and asks before it changes anything.</p>
+        <ul><li>see what’s slowing you down</li><li>install and remove apps</li><li>free up disk space</li></ul>
+      </div>
+      <div class="person">
+        <div class="label">02</div>
+        <h3>Power users</h3>
+        <p>You know the commands but would rather not type ten of them to answer one question. Services, startup apps, updates, logs and backups sit next to each other, and Ctrl+Space jumps anywhere.</p>
+        <ul><li>failed services and boot time</li><li>journal by severity</li><li>scheduled restic and borg backups</li></ul>
+      </div>
+      <div class="person">
+        <div class="label">03</div>
+        <h3>Developers</h3>
+        <p>What’s running on port 3000, which Node and Python versions are installed, which containers are up, which keys are in <code>~/.ssh</code>, plus a real terminal with tabs.</p>
+        <ul><li>toolchains and virtualenvs</li><li>local servers and ports</li><li>Docker, Git and SSH</li></ul>
+      </div>
+      <div class="person">
+        <div class="label">04</div>
+        <h3>Security-minded users</h3>
+        <p>Check what your machine exposes and who touched it: open ports, firewall rules, files with special permissions, recent logins, and which apps are using the camera or microphone right now.</p>
+        <ul><li>listening ports and firewall</li><li>security audit with next steps</li><li>login history and app permissions</li></ul>
+      </div>
+    </div>
+    <p class="notfor"><b>What Deck is not:</b> it isn’t a web dashboard for managing servers remotely, and it doesn’t replace the terminal. It covers the everyday questions and actions so the terminal is a choice rather than the only way in.</p>
+  </section>
+
+  <section id="modules" class="x">
+    <div class="head">
+      <div><div class="label">Modules</div><h2>36 modules, all of them working.</h2></div>
+      <p>Every module reads the real system. If your hardware doesn’t report something, such as fan speed or battery cycles, Deck says so instead of showing a made-up number. You can turn off any module you don’t need.</p>
+    </div>
+    <div class="sections">
+      <div class="sec"><h3>Overview <span>2</span></h3><ul><li>Dashboard</li><li>Command Center</li></ul></div>
+      <div class="sec"><h3>Files <span>4</span></h3><ul><li>File Manager</li><li>Trash</li><li>File Search</li><li>Storage Manager</li></ul></div>
+      <div class="sec"><h3>Performance <span>3</span></h3><ul><li>System Monitor</li><li>Processes</li><li>Hardware</li></ul></div>
+      <div class="sec"><h3>System <span>5</span></h3><ul><li>Applications</li><li>Services</li><li>Startup Manager</li><li>Updates</li><li>Power Manager</li></ul></div>
+      <div class="sec"><h3>Network <span>3</span></h3><ul><li>Network Manager</li><li>Diagnostics</li><li>Bluetooth</li></ul></div>
+      <div class="sec"><h3>Security <span>3</span></h3><ul><li>Security Center</li><li>Firewall</li><li>Privacy</li></ul></div>
+      <div class="sec"><h3>Developer <span>4</span></h3><ul><li>Developer Toolkit</li><li>Docker</li><li>Git and SSH</li><li>Development Environments</li></ul></div>
+      <div class="sec"><h3>Maintenance <span>4</span></h3><ul><li>Cleanup</li><li>Backup and Recovery</li><li>Logs</li><li>Diagnostics</li></ul></div>
+      <div class="sec"><h3>Personalization <span>3</span></h3><ul><li>Appearance</li><li>Display</li><li>Desktop Settings</li></ul></div>
+      <div class="sec"><h3>Utilities <span>5</span></h3><ul><li>Terminal</li><li>Clipboard</li><li>Screenshots</li><li>Productivity Tools</li><li>Automation</li></ul></div>
+    </div>
+  </section>
+
+  <section class="x">
+    <div class="rules">
+      <div class="rule"><b>Light on your machine</b><p>A Rust backend with one sampling thread that pauses while the window is hidden. You choose how often it reads.</p></div>
+      <div class="rule"><b>Asks before it changes anything</b><p>Deck has no general shell access. Admin actions go through your system’s password prompt (Polkit), and every change is logged.</p></div>
+      <div class="rule"><b>Private</b><p>No accounts and no telemetry. The only request Deck makes on its own is the update check against GitHub.</p></div>
+      <div class="rule"><b>Open source</b><p>MIT licensed and built in the open. Read the code, file an issue or send a fix.</p></div>
+    </div>
+  </section>
+
+  <section id="download" class="x">
+    <div class="head">
+      <div><div class="label">Download</div><h2>Install it in a minute.</h2></div>
+      <p id="version-line">Pick the package for your distribution. Copy the command next to it and run it in the folder you downloaded to.</p>
+    </div>
+    <div class="files" id="files"><p class="empty">Loading the latest release…</p></div>
+    <div class="after">
+      <div><b>Updates itself</b><p>Deck checks GitHub for new versions and installs them in the background, then asks before restarting. You can turn this off in Settings.</p></div>
+      <div><b>Signed</b><p>Every update is signed. Deck refuses one whose signature doesn’t match.</p></div>
+      <div><b>Runs on any desktop</b><p>Desktop appearance settings cover XFCE and GNOME; everything else works anywhere. Tools such as <code>smartctl</code> or <code>ufw</code> are used only if installed, and Deck tells you what’s missing.</p></div>
+    </div>
+  </section>
+
+  <section id="releases" class="x">
+    <div class="head">
+      <div><div class="label">Releases</div><h2>What changed.</h2></div>
+      <p>Read straight from GitHub, newest first.</p>
+    </div>
     <div id="release-list"><p class="empty">Loading releases…</p></div>
-  </div>
-</section>
+  </section>
+</main>
 
-<div class="wrap"><footer>Deck is MIT licensed. <a href="https://github.com/Kingvic300/Deck">Source on GitHub</a>. Like it? <a href="https://buymeacoffee.com/kingvic300">Buy me a coffee</a>. This page reads the release list straight from GitHub and has no analytics.</footer></div>
+<footer class="x">
+  <div class="sign"><img src="logo.svg" alt="">Deck</div>
+  <nav aria-label="Footer">
+    <a href="https://github.com/Kingvic300/Deck">Source code</a>
+    <a href="https://github.com/Kingvic300/Deck/issues">Report a problem</a>
+    <a href="https://github.com/Kingvic300/Deck/releases">All releases</a>
+    <a href="https://buymeacoffee.com/kingvic300">Buy me a coffee</a>
+  </nav>
+  <p>MIT licensed. This page has no analytics; it reads the release list from GitHub’s public API.</p>
+</footer>
 
 <script>
 (() => {
   const REPO = "Kingvic300/Deck";
   const KINDS = [
-    { test: (n) => n.endsWith(".deb"), label: "Debian, Ubuntu, Kali, Mint", how: (n) => `sudo apt install ./${n}` },
-    { test: (n) => n.endsWith(".appimage"), label: "Any distribution (AppImage)", how: (n) => `chmod +x ${n}` },
-    { test: (n) => n.endsWith(".rpm"), label: "Fedora, openSUSE", how: (n) => `sudo dnf install ./${n}` },
+    { test: (n) => n.endsWith(".deb"), name: "Debian package", label: "Debian, Ubuntu, Kali, Mint", how: (n) => `sudo apt install ./${n}` },
+    { test: (n) => n.endsWith(".appimage"), name: "AppImage", label: "Any distribution", how: (n) => `chmod +x ${n} && ./${n}` },
+    { test: (n) => n.endsWith(".rpm"), name: "RPM package", label: "Fedora, openSUSE", how: (n) => `sudo dnf install ./${n}` },
   ];
+  const $ = (id) => document.getElementById(id);
   const classify = (name) => KINDS.findIndex((k) => k.test(name.toLowerCase()));
-  const size = (b) => (b > 1048576 ? (b / 1048576).toFixed(0) + " MB" : Math.ceil(b / 1024) + " KB");
+  const size = (b) => (b > 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.ceil(b / 1024) + " KB");
   const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-  const day = (d, month) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month, year: "numeric" });
+  const day = (d) => new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+  const cmd = (text) => `<div class="cmd"><code>${esc(text)}</code><button class="copy" type="button" data-copy="${esc(text)}">Copy</button></div>`;
+
+  // Header border once the page scrolls.
+  const top = $("top");
+  addEventListener("scroll", () => top.classList.toggle("scrolled", scrollY > 8), { passive: true });
+
+  // Copy buttons, including ones added after the releases load.
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest(".copy");
+    if (!b) return;
+    navigator.clipboard.writeText(b.dataset.copy).then(() => {
+      b.textContent = "Copied";
+      b.classList.add("done");
+      setTimeout(() => { b.textContent = "Copy"; b.classList.remove("done"); }, 1600);
+    });
+  });
 
   // Release notes contain a Markdown download table; keep only the prose.
   const notes = (body) =>
     (body || "")
       .split("\n")
       .filter((l) => !/^\s*\|/.test(l) && !/^#+\s/.test(l))
+      // Installer boilerplate from the release body; this page already says it.
+      .filter((l) => !/download page|updates itself|\.sig\b|latest\.json/i.test(l))
       .join("\n")
       .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
       .replace(/\*\*|`/g, "")
       .replace(/\n{3,}/g, "\n\n")
       .trim();
 
-  // Debian-family visitors get the .deb; everyone else the AppImage.
+  // Debian-family visitors get the .deb first; Fedora and openSUSE the .rpm; others the AppImage.
   const ua = navigator.userAgent.toLowerCase();
-  const preferred = /ubuntu|debian|mint|kali/.test(ua) ? 0 : /fedora|suse/.test(ua) ? 2 : 1;
+  const preferred = /fedora|suse/.test(ua) ? 2 : /ubuntu|debian|mint|kali/.test(ua) || /linux/.test(ua) ? 0 : 1;
 
   fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, { headers: { Accept: "application/vnd.github+json" } })
     .then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
@@ -182,37 +412,56 @@
       releases = releases.filter((r) => !r.draft);
       const latest = releases.find((r) => !r.prerelease);
       if (!latest) {
-        document.getElementById("version-line").textContent = "The first release is being built. Check back in a few minutes.";
-        document.getElementById("files").innerHTML = `<p class="empty">Not available yet.</p>`;
-        document.getElementById("release-list").innerHTML = `<p class="empty">No releases yet.</p>`;
+        $("version-line").textContent = "The first release is being built. Check back in a few minutes.";
+        $("files").innerHTML = `<p class="empty">Not available yet.</p>`;
+        $("release-list").innerHTML = `<p class="empty">No releases yet.</p>`;
         return;
       }
-      document.getElementById("version-line").textContent = `Deck ${latest.tag_name.replace(/^v/, "")}, released ${day(latest.published_at, "long")}.`;
+      const v = latest.tag_name.replace(/^v/, "");
+      $("ver").textContent = `v${v}`;
+      $("spec-ver").textContent = `${v} · ${new Date(latest.published_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
+      $("version-line").textContent = `Deck ${v}, released ${day(latest.published_at)}. Copy the command next to a package and run it in the folder you downloaded to.`;
+
       const files = latest.assets.map((a) => ({ a, k: classify(a.name) })).filter((x) => x.k >= 0).sort((x, y) => x.k - y.k);
-      document.getElementById("files").innerHTML = files.length
-        ? files.map(({ a, k }) => `<a class="file" href="${a.browser_download_url}"><em>${size(a.size)}</em><b>${esc(KINDS[k].label)}</b><span>${esc(a.name)}</span><code>${esc(KINDS[k].how(a.name))}</code></a>`).join("")
-        : `<p class="empty">Not available in this release yet.</p>`;
       const best = files.find((f) => f.k === preferred) ?? files[0];
+      $("files").innerHTML = files.length
+        ? files.map(({ a, k }) => `<div class="file${best && a === best.a ? " best" : ""}">
+            <div><b>${KINDS[k].name}</b><span class="for">${esc(KINDS[k].label)}</span></div>
+            <span class="name">${esc(a.name)}</span>
+            <span class="size">${size(a.size)}</span>
+            ${cmd(KINDS[k].how(a.name))}
+            <a class="get" href="${a.browser_download_url}">Download</a>
+          </div>`).join("")
+        : `<p class="empty">Not available in this release yet.</p>`;
+
       if (best) {
-        document.getElementById("cta").href = best.a.browser_download_url;
-        document.getElementById("cta-label").textContent = "Download for Linux";
-        document.getElementById("cta-meta").innerHTML = `${esc(KINDS[best.k].label)}, ${size(best.a.size)}. <a href="#download">Other packages</a>`;
+        $("cta").href = best.a.browser_download_url;
+        $("cta-label").textContent = `Download ${KINDS[best.k].name}`;
+        $("cta-size").textContent = size(best.a.size);
+        const sizes = files.map((f) => f.a.size).sort((x, y) => x - y);
+        $("spec-size").textContent = sizes.length > 1 ? `${size(sizes[0])} – ${size(sizes.at(-1))}` : size(sizes[0]);
+        const hc = $("hero-cmd");
+        hc.querySelector("code").textContent = KINDS[best.k].how(best.a.name);
+        hc.querySelector(".copy").dataset.copy = KINDS[best.k].how(best.a.name);
+        hc.hidden = false;
       }
-      document.getElementById("release-list").innerHTML = releases
+
+      $("release-list").innerHTML = releases
         .map((r) => {
           const text = notes(r.body);
-          const fs = r.assets.map((a) => ({ a, k: classify(a.name) })).filter((x) => x.k >= 0);
+          const fs = r.assets.map((a) => ({ a, k: classify(a.name) })).filter((x) => x.k >= 0).sort((x, y) => x.k - y.k);
           return `<article class="release">
-            <div class="release-head"><h3>${esc(r.name || r.tag_name)}</h3><time datetime="${r.published_at}">${day(r.published_at, "short")}</time></div>
-            ${text ? `<div class="notes">${esc(text)}</div>` : ""}
-            <div class="chips">${fs.map(({ a, k }) => `<a href="${a.browser_download_url}">${esc(KINDS[k].label)}</a>`).join("")}<a href="${r.html_url}">All files</a></div>
+            <div><h3>${esc(r.tag_name)}</h3><time datetime="${r.published_at}">${day(r.published_at)}</time></div>
+            <div>${text ? `<p class="notes">${esc(text)}</p>` : ""}
+              <div class="chips">${fs.map(({ a, k }) => `<a href="${a.browser_download_url}">${KINDS[k].name}</a>`).join("")}<a href="${r.html_url}">All files on GitHub</a></div>
+            </div>
           </article>`;
         })
         .join("");
     })
     .catch(() => {
-      document.getElementById("release-list").innerHTML = `<p class="empty">Couldn’t load releases right now. <a href="https://github.com/${REPO}/releases">See them on GitHub</a>.</p>`;
-      document.getElementById("files").innerHTML = `<a class="file" href="https://github.com/${REPO}/releases/latest"><b>Open the latest release</b><span>on GitHub</span></a>`;
+      $("release-list").innerHTML = `<p class="empty">Couldn’t load releases right now. <a href="https://github.com/${REPO}/releases">See them on GitHub</a>.</p>`;
+      $("files").innerHTML = `<p class="empty"><a href="https://github.com/${REPO}/releases/latest">Open the latest release on GitHub</a>.</p>`;
     });
 })();
 </script>
