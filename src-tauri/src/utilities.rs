@@ -33,7 +33,46 @@ pub struct ClipItem {
     pub id: i64,
     pub at: i64,
     pub text: String,
+    /// Path of a stored PNG when the item is an image.
+    pub image: Option<String>,
     pub pinned: bool,
+}
+
+fn clip_dir(app: &AppHandle) -> PathBuf {
+    let d = app.path().app_data_dir().unwrap_or_else(|_| home().join(".local/share/deck")).join("clipboard");
+    let _ = std::fs::create_dir_all(&d);
+    d
+}
+
+/// Store a copied image as PNG, named by its content hash so repeats are kept once.
+fn save_clip_image(app: &AppHandle, img: &arboard::ImageData) -> Option<String> {
+    use sha2::Digest;
+    if img.width == 0 || img.height == 0 || img.bytes.len() > 64 * 1024 * 1024 {
+        return None;
+    }
+    let hash: String = sha2::Sha256::digest(&img.bytes).iter().take(16).map(|b| format!("{b:02x}")).collect();
+    let path = clip_dir(app).join(format!("{hash}.png"));
+    if !path.exists() {
+        let file = std::fs::File::create(&path).ok()?;
+        let mut enc = png::Encoder::new(std::io::BufWriter::new(file), img.width as u32, img.height as u32);
+        enc.set_color(png::ColorType::Rgba);
+        enc.set_depth(png::BitDepth::Eight);
+        let mut w = enc.write_header().ok()?;
+        w.write_image_data(&img.bytes).ok()?;
+    }
+    Some(path.to_string_lossy().into_owned())
+}
+
+fn load_png(path: &str) -> AppResult<arboard::ImageData<'static>> {
+    let dec = png::Decoder::new(std::io::BufReader::new(std::fs::File::open(path)?));
+    let mut reader = dec.read_info().map_err(|e| AppError::Other(e.to_string()))?;
+    let mut buf = vec![0; reader.output_buffer_size().unwrap_or(0)];
+    let info = reader.next_frame(&mut buf).map_err(|e| AppError::Other(e.to_string()))?;
+    buf.truncate(info.buffer_size());
+    if info.color_type != png::ColorType::Rgba {
+        return Err(AppError::Other("unexpected image format".into()));
+    }
+    Ok(arboard::ImageData { width: info.width as usize, height: info.height as usize, bytes: buf.into() })
 }
 
 fn active_window_class() -> Option<String> {
@@ -51,6 +90,7 @@ pub fn spawn_clipboard_watcher(app: AppHandle) {
         .name("deck-clipboard".into())
         .spawn(move || {
             let mut last = String::new();
+            let mut last_image: Option<String> = None;
             let mut board: Option<arboard::Clipboard> = None;
             loop {
                 std::thread::sleep(Duration::from_millis(1000));
@@ -64,26 +104,61 @@ pub fn spawn_clipboard_watcher(app: AppHandle) {
                     board = arboard::Clipboard::new().ok();
                 }
                 let Some(b) = board.as_mut() else { continue };
-                let Ok(text) = b.get_text() else { continue };
-                if text == last || text.trim().is_empty() || text.len() > 100_000 {
+                // Text first; if the clipboard holds an image (a screenshot, a copied picture),
+                // keep that instead.
+                let (text, image) = match b.get_text() {
+                    Ok(t) if !t.trim().is_empty() => (Some(t), None),
+                    _ => (None, b.get_image().ok()),
+                };
+                let key = match (&text, &image) {
+                    (Some(t), _) => t.clone(),
+                    (None, Some(img)) => format!("image:{}x{}:{}", img.width, img.height, img.bytes.len()),
+                    _ => continue,
+                };
+                if key == last || text.as_ref().is_some_and(|t| t.len() > 100_000) {
                     continue;
                 }
-                last = text.clone();
+                last = key;
                 // Skip copies made in password managers and other excluded apps.
                 if let Some(class) = active_window_class() {
                     if excluded(&db).iter().any(|e| class.to_lowercase().contains(&e.to_lowercase())) {
                         continue;
                     }
                 }
+                let image_path = image.as_ref().and_then(|img| save_clip_image(&app, img));
+                if image.is_some() && (image_path.is_none() || image_path == last_image) {
+                    continue;
+                }
+                last_image = image_path.clone().or(last_image);
                 let conn = db.conn();
-                let _ = conn.execute("DELETE FROM clipboard WHERE text = ?1 AND pinned = 0", [&text]);
-                let _ = conn.execute("INSERT INTO clipboard (at, text) VALUES (?1, ?2)", params![now_ms(), text]);
+                match (&text, &image_path) {
+                    (Some(t), _) => {
+                        let _ = conn.execute("DELETE FROM clipboard WHERE text = ?1 AND image IS NULL AND pinned = 0", [t]);
+                        let _ = conn.execute("INSERT INTO clipboard (at, text) VALUES (?1, ?2)", params![now_ms(), t]);
+                    }
+                    (None, Some(p)) => {
+                        let _ = conn.execute("DELETE FROM clipboard WHERE image = ?1 AND pinned = 0", [p]);
+                        let _ = conn.execute("INSERT INTO clipboard (at, text, image) VALUES (?1, '', ?2)", params![now_ms(), p]);
+                    }
+                    _ => {}
+                }
                 let _ = conn.execute("DELETE FROM clipboard WHERE pinned = 0 AND id NOT IN (SELECT id FROM clipboard WHERE pinned = 0 ORDER BY at DESC LIMIT 200)", []);
                 drop(conn);
+                prune_clip_images(&app);
                 let _ = app.emit("clipboard", ());
             }
         })
         .expect("failed to start clipboard thread");
+}
+
+/// Delete stored images that no history row points to any more.
+fn prune_clip_images(app: &AppHandle) {
+    let used: Vec<String> = app.state::<Db>().conn().prepare("SELECT image FROM clipboard WHERE image IS NOT NULL").and_then(|mut st| st.query_map([], |r| r.get::<_, String>(0)).map(|rows| rows.flatten().collect())).unwrap_or_default();
+    for f in crate::sysfs::list_dir(clip_dir(app)) {
+        if !used.iter().any(|u| std::path::Path::new(u) == f) {
+            let _ = std::fs::remove_file(f);
+        }
+    }
 }
 
 #[tauri::command]
@@ -91,8 +166,8 @@ pub fn clip_list(app: AppHandle) -> AppResult<(Vec<ClipItem>, Vec<String>)> {
     let db = app.state::<Db>();
     let items = {
         let conn = db.conn();
-        let mut st = conn.prepare("SELECT id, at, text, pinned FROM clipboard ORDER BY pinned DESC, at DESC LIMIT 300")?;
-        let rows = st.query_map([], |r| Ok(ClipItem { id: r.get(0)?, at: r.get(1)?, text: r.get(2)?, pinned: r.get::<_, i64>(3)? != 0 }))?;
+        let mut st = conn.prepare("SELECT id, at, text, pinned, image FROM clipboard ORDER BY pinned DESC, at DESC LIMIT 300")?;
+        let rows = st.query_map([], |r| Ok(ClipItem { id: r.get(0)?, at: r.get(1)?, text: r.get(2)?, pinned: r.get::<_, i64>(3)? != 0, image: r.get(4)? }))?;
         rows.collect::<Result<Vec<_>, _>>()?
     };
     Ok((items, excluded(&db)))
@@ -100,9 +175,12 @@ pub fn clip_list(app: AppHandle) -> AppResult<(Vec<ClipItem>, Vec<String>)> {
 
 #[tauri::command]
 pub fn clip_copy(app: AppHandle, id: i64) -> AppResult<()> {
-    let text: String = app.state::<Db>().conn().query_row("SELECT text FROM clipboard WHERE id = ?1", [id], |r| r.get(0))?;
+    let (text, image): (String, Option<String>) = app.state::<Db>().conn().query_row("SELECT text, image FROM clipboard WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
     let mut b = arboard::Clipboard::new().map_err(|e| AppError::Other(e.to_string()))?;
-    b.set_text(text).map_err(|e| AppError::Other(e.to_string()))
+    match image {
+        Some(p) => b.set_image(load_png(&p)?).map_err(|e| AppError::Other(e.to_string())),
+        None => b.set_text(text).map_err(|e| AppError::Other(e.to_string())),
+    }
 }
 
 #[tauri::command]
@@ -118,6 +196,7 @@ pub fn clip_delete(app: AppHandle, id: Option<i64>) -> AppResult<()> {
         Some(i) => db.conn().execute("DELETE FROM clipboard WHERE id = ?1", [i])?,
         None => db.conn().execute("DELETE FROM clipboard", [])?,
     };
+    prune_clip_images(&app);
     if id.is_none() {
         let _ = db.log("clipboard", "clear history", None, "ok", None);
     }

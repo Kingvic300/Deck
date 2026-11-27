@@ -33,7 +33,7 @@ export default function Docker() {
   if (!data) return <Skeleton variant="page" />;
   if (!data.available)
     return (
-      <div className="max-w-3xl">
+      <div>
         <PageHeader title="Docker" />
         <Notice tone="warn">{data.error}</Notice>
       </div>
@@ -79,7 +79,7 @@ export default function Docker() {
     );
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader title="Docker" subtitle={`${data.containers.length} containers (${running} running), ${data.images.length} images, ${data.volumes.length} volumes`} />
       <Tabs
         value={tab}
@@ -185,7 +185,7 @@ export default function Docker() {
           </>
         ))}
       {tab === "disk" && (
-        <div className="max-w-3xl space-y-3">
+        <div className="space-y-3">
           {table(data.disk, [["Type", "Type"], ["TotalCount", "Total"], ["Active", "In use"], ["Size", "Size"], ["Reclaimable", "Reclaimable"]], () => null)}
           <Button onClick={() => setConfirm({ kind: "system", action: "prune", id: "all", title: "Prune unused Docker data?", body: "Removes stopped containers, unused networks, dangling images and build cache. Volumes are kept." })}>Prune unused data…</Button>
         </div>

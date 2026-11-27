@@ -43,7 +43,7 @@ export default function Firewall() {
   if (!data) return <Skeleton variant="page" />;
   if (!data.ufwInstalled)
     return (
-      <div className="max-w-3xl space-y-3">
+      <div className="space-y-3">
         <PageHeader title="Firewall" />
         <Notice>UFW is not installed. Install it with `sudo apt install ufw`.{data.otherTools.length > 0 && ` Also present: ${data.otherTools.join(", ")}; Deck does not edit nftables or iptables rules directly.`}</Notice>
       </div>
@@ -53,7 +53,7 @@ export default function Firewall() {
   const policy = status?.match(/Default: (.+)/)?.[1];
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Firewall"
         subtitle="UFW (Uncomplicated Firewall). Every change asks for your password."

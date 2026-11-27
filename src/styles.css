@@ -137,6 +137,11 @@ code {
   height: 64vh;
 }
 
+/* Media shown in the quick look overlay, below its title bar. */
+@utility view-max {
+  max-height: calc(100vh - 6rem);
+}
+
 /* Full-width block inside a multi-column (masonry) layout. */
 .span-all {
   column-span: all;

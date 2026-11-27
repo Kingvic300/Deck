@@ -39,7 +39,7 @@ export default function Updates() {
   };
 
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader
         title="Updates"
         subtitle="Review pending updates before installing them. Nothing installs automatically."

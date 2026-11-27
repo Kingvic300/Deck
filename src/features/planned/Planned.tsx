@@ -37,7 +37,7 @@ export function ToolList({ names }: { names: string[] }) {
 
 export default function Planned({ module: m }: { module: Module }) {
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title={m.label} subtitle={m.summary} actions={<StatusBadge status={m.status} />} />
       <Notice>
         This module is not built yet. It is scheduled for phase {m.phase} of the roadmap. Deck only shows features once they work against the real system.

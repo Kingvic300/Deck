@@ -19,7 +19,7 @@ export default function Plugins() {
   const toggle = (id: string, on: boolean) => set("disabledModules", on ? settings.disabledModules.filter((x) => x !== id) : [...settings.disabledModules, id]);
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Plugins"
         subtitle={`${MODULES.length} first-party modules: ${(Object.keys(STATUS_LABEL) as Status[])

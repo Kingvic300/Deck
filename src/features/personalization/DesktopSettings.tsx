@@ -15,7 +15,7 @@ export default function DesktopSettings() {
   const launch = (w: "panel" | "mouse") => api.launchSettings(w).catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Desktop Settings"
         subtitle="Windows, keyboard, touchpad, screen lock and shortcuts. Screen timeouts are in Power Manager; login programs in Startup Manager."

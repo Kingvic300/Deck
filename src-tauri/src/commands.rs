@@ -208,6 +208,11 @@ pub async fn fs_dir_size(path: String) -> AppResult<tools::DirSize> {
 }
 
 #[tauri::command]
+pub async fn fs_thumbnail(path: String) -> AppResult<Option<String>> {
+    blocking(move || tools::thumbnail(&path)).await
+}
+
+#[tauri::command]
 pub fn fs_cancel_scans() {
     tools::cancel_scans();
 }

@@ -223,7 +223,7 @@ function BootTab() {
   const max = Math.max(1, ...data.blame.map(([, s]) => s));
   const slow = data.blame.filter(([, s]) => s >= 5);
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <pre className="selectable rounded-md border border-line bg-surface p-3 font-mono text-meta whitespace-pre-wrap">{data.summary}</pre>
       <p className="text-fg-2">
         Default target: <span className="font-mono">{data.defaultTarget}</span>

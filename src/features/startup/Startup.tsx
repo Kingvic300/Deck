@@ -24,7 +24,7 @@ export default function Startup() {
       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Startup Manager"
         subtitle="Programs that start when you log in, and scheduled jobs. Services that start at boot are in Services."

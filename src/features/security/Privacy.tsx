@@ -15,7 +15,7 @@ export default function Privacy() {
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Privacy" subtitle="What is recorded about your activity on this machine, and what is using your camera and microphone right now." />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 

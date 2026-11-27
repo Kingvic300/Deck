@@ -30,7 +30,7 @@ export default function About() {
   }[state.kind];
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="About Deck" subtitle="Linux desktop control center. MIT licensed." />
       <Panel title="Version">
         <div className="flex items-center gap-4">

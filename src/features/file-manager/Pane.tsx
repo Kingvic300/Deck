@@ -14,6 +14,7 @@ import type { FileEntry, Listing } from "../../types/system";
 import { iconFor, isDirLike, typeLabel } from "./icons";
 import { PropertiesPanel } from "./Properties";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
+import { QuickLook, Thumbnail } from "./Media";
 
 type SortKey = "name" | "size" | "modified" | "type";
 type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "trash"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
@@ -75,6 +76,7 @@ export function Pane({
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [showProps, setShowProps] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [look, setLook] = useState<number | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const showHidden = settings.filesShowHidden;
@@ -230,6 +232,7 @@ export function Pane({
       { separator: true },
       { label: "Compress…", icon: Archive, run: () => setDialog({ kind: "archive", paths }), hidden: !listing?.writable },
       { label: "Extract here", icon: PackageOpen, run: () => run(() => api.extract(entry.path), `Extracted “${entry.name}”.`), hidden: many || !ARCHIVE.test(entry.name) || !listing?.writable },
+      { label: "Quick look", icon: Eye, run: () => setLook(entries.indexOf(entry)), hidden: many || entry.kind !== "file", shortcut: "Space" },
       { label: "Properties and preview", icon: Info, run: () => setShowProps(true), hidden: many },
       { separator: true },
       { label: many ? `Move ${selected.size} items to Trash` : "Move to Trash", icon: Trash2, run: askTrash, danger: true, shortcut: "Del" },
@@ -248,7 +251,8 @@ export function Pane({
     const one = selectedEntries.length === 1 ? selectedEntries[0] : null;
     const k = e.key;
     const ctrl = e.ctrlKey && !e.shiftKey;
-    if (k === "Enter" && one) open(one);
+    if (k === " " && one && one.kind === "file") setLook(entries.indexOf(one));
+    else if (k === "Enter" && one) open(one);
     else if (k === "Backspace" || (e.altKey && k === "ArrowUp")) goUp();
     else if (e.altKey && k === "ArrowLeft") goBack();
     else if (e.altKey && k === "ArrowRight") goForward();
@@ -435,7 +439,7 @@ export function Pane({
               </tbody>
             </table>
           ) : (
-            <ul className="grid gap-1 p-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(104px, 1fr))" }} data-bg="1">
+            <ul className="grid gap-1 p-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }} data-bg="1">
               {entries.map((e) => {
                 const Icon = iconFor(e);
                 const sel = selected.has(e.path);
@@ -446,7 +450,7 @@ export function Pane({
                     {...rowProps(e)}
                     className={cx("flex cursor-default flex-col items-center gap-1.5 rounded-md p-2 text-center", dropTarget === e.path ? "bg-accent/24" : sel ? "bg-accent/14" : "hover:bg-hover", e.hidden && "opacity-60")}
                   >
-                    <Icon className={cx("size-8", isDirLike(e) ? "text-accent" : "text-fg-3")} strokeWidth={1.5} />
+                    <Thumbnail entry={e} fallback={<Icon className={cx("size-8", isDirLike(e) ? "text-accent" : "text-fg-3")} strokeWidth={1.5} />} />
                     <span className="line-clamp-2 w-full text-meta break-all">{e.name}</span>
                   </li>
                 );
@@ -476,6 +480,7 @@ export function Pane({
       </div>
 
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {look != null && <QuickLook entries={entries} start={look} onClose={() => setLook(null)} />}
 
       {dialog?.kind === "new-folder" && listing && (
         <PromptDialog

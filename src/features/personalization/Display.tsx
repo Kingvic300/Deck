@@ -41,7 +41,7 @@ export default function Display() {
   if (!data) return <Skeleton variant="panels" count={2} />;
   if (!data.supported)
     return (
-      <div className="max-w-3xl">
+      <div>
         <PageHeader title="Display" />
         <Notice>{data.reason}</Notice>
       </div>
@@ -49,7 +49,7 @@ export default function Display() {
   const connected = data.outputs.filter((o) => o.connected);
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Display"
         subtitle="Resolution, refresh rate, rotation and scaling (X11, xrandr). Layout changes last until you log out; your desktop’s display tool can save them permanently."

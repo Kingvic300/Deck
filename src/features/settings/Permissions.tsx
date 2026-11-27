@@ -20,7 +20,7 @@ export default function Permissions() {
   useEffect(load, []);
 
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Permissions" subtitle="How Deck handles privileged actions, and a record of what it changed." />
       <Panel title="Authorization">
         <div className="space-y-3">

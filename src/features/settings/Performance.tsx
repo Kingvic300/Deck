@@ -7,7 +7,7 @@ const INTERVALS = [500, 1000, 2000, 3000, 5000, 10000, 30000];
 export default function Performance() {
   const { settings, set } = useSettings();
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Performance" subtitle="Deck samples the system from one background thread. Longer intervals use less CPU." />
       <Panel>
         <SettingRow title="Monitoring interval" description="How often CPU, memory, disk, network and sensors are read.">

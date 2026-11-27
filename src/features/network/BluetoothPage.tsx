@@ -26,7 +26,7 @@ export default function BluetoothPage() {
   if (!data) return <Skeleton variant="page" />;
   if (!data.available)
     return (
-      <div className="max-w-3xl">
+      <div>
         <PageHeader title="Bluetooth" />
         <Notice>No Bluetooth adapter is available, or BlueZ is not installed (`sudo apt install bluez`). If the adapter is blocked, check `rfkill list`.</Notice>
       </div>
@@ -68,7 +68,7 @@ export default function BluetoothPage() {
   );
 
   return (
-    <div className="max-w-3xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Bluetooth"
         subtitle={data.controller ? `Adapter “${data.controller}”${data.discoverable ? ", visible to other devices" : ""}` : undefined}

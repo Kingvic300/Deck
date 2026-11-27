@@ -4,7 +4,7 @@ import { Button, Kbd, Notice, PageHeader, Panel } from "../../components/ui";
 
 export default function CommandCenter() {
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader
         title="Command Center"
         subtitle="Jump to any module or run an action from the keyboard."

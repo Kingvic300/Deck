@@ -31,17 +31,43 @@
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: blob:",
+        "img-src": "'self' data: blob: asset: http://asset.localhost",
         "font-src": "'self' data:",
         "connect-src": "'self' ipc: http://ipc.localhost",
         "object-src": "'none'",
-        "frame-src": "'none'"
+        "frame-src": "'none'",
+        "media-src": "'self' blob: asset: http://asset.localhost"
+      },
+      "assetProtocol": {
+        "enable": true,
+        "scope": {
+          "allow": [
+            "$HOME/**",
+            "/media/**",
+            "/mnt/**",
+            "/run/media/**",
+            "$APPDATA/**",
+            "/usr/share/backgrounds/**",
+            "/usr/share/wallpapers/**",
+            "/usr/share/pixmaps/**"
+          ],
+          "deny": [
+            "$HOME/.ssh/**",
+            "$HOME/.gnupg/**",
+            "$HOME/.local/share/keyrings/**",
+            "$HOME/.password-store/**"
+          ]
+        }
       }
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["deb", "appimage", "rpm"],
+    "targets": [
+      "deb",
+      "appimage",
+      "rpm"
+    ],
     "category": "Utility",
     "shortDescription": "Linux desktop control center",
     "longDescription": "Deck is an all-in-one Linux control center: system monitor, file manager, storage analyzer, process and service manager, network and security tools, developer toolkit and more, in one lightweight native app.",
@@ -55,10 +81,15 @@
     ],
     "linux": {
       "deb": {
-        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"],
+        "depends": [
+          "libwebkit2gtk-4.1-0",
+          "libgtk-3-0"
+        ],
         "section": "utils"
       },
-      "appimage": { "bundleMediaFramework": false }
+      "appimage": {
+        "bundleMediaFramework": false
+      }
     },
     "homepage": "https://github.com/Kingvic300/Deck",
     "createUpdaterArtifacts": true
@@ -66,7 +97,9 @@
   "plugins": {
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBMUVCMzU1M0FBNjRERjMKUldUelRhWTZWYk1lcXNXeGdHdTZUNGdkdkwwcFk1TE5FVVBIaGZleXpYcXl4VGU1d3VxdVB3QTMK",
-      "endpoints": ["https://github.com/Kingvic300/Deck/releases/latest/download/latest.json"]
+      "endpoints": [
+        "https://github.com/Kingvic300/Deck/releases/latest/download/latest.json"
+      ]
     }
   }
 }

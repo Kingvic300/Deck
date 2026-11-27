@@ -118,7 +118,7 @@ export default function Network() {
       )}
 
       {tab === "wifi" && (
-        <div className="max-w-4xl">
+        <div>
           {!data.networkManager ? (
             <Notice>Wi-Fi is managed by NetworkManager, which is not installed. Install it with `sudo apt install network-manager`.</Notice>
           ) : (
@@ -169,7 +169,7 @@ export default function Network() {
       {(tab === "ports" || tab === "connections") && <Sockets listening={tab === "ports"} />}
 
       {tab === "devices" && (
-        <div className="max-w-3xl">
+        <div>
           <p className="mb-3 text-fg-2">Devices this machine has talked to recently (the kernel’s neighbour table). Deck does not scan the network.</p>
           <table className="w-full">
             <tbody>

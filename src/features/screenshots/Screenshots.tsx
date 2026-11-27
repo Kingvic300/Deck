@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { AppWindow, Circle, Crop, FolderOpen, Monitor, Square, Trash2, Video } from "lucide-react";
-import { api, errorMessage } from "../../services/api";
+import { api, assetUrl, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton, Toggle } from "../../components/ui";
 import { Select } from "../../components/Select";
@@ -8,24 +8,7 @@ import { ConfirmDialog } from "../../components/dialog";
 import { bytes, timeAgo } from "../../utils/format";
 
 function Thumb({ path }: { path: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver((e) => {
-      if (e.some((x) => x.isIntersecting)) {
-        io.disconnect();
-        api
-          .preview(path)
-          .then((p) => setSrc(p.kind === "image" ? p.dataUrl : ""))
-          .catch(() => setSrc(""));
-      }
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [path]);
-  return <div ref={ref} className="aspect-video w-full overflow-hidden rounded bg-raised">{src ? <img src={src} alt="" className="size-full object-cover" /> : src === "" ? null : <div className="skeleton size-full" />}</div>;
+  return <img src={assetUrl(path)} alt="" loading="lazy" className="aspect-video w-full rounded bg-raised object-cover" />;
 }
 
 export default function Screenshots() {
@@ -55,7 +38,7 @@ export default function Screenshots() {
   const t = tools.data;
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Screenshots" subtitle={`Saved to ${t.folder}. Recordings go to ~/Videos.`} />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <Panel title="Take a screenshot" meta={t.screenshot ? `using ${t.screenshot}` : undefined}>
@@ -129,13 +112,7 @@ export default function Screenshots() {
           <ul className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(13rem, 1fr))" }}>
             {list.data.map((c) => (
               <li key={c.path} className="rounded-md border border-line bg-surface p-2">
-                {c.video ? (
-                  <div className="grid aspect-video place-items-center rounded bg-raised text-fg-3">
-                    <Video className="size-6" />
-                  </div>
-                ) : (
-                  <Thumb path={c.path} />
-                )}
+                {c.video ? <video src={assetUrl(c.path)} controls preload="metadata" className="aspect-video w-full rounded bg-black" /> : <Thumb path={c.path} />}
                 <div className="mt-2 flex items-center gap-1">
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-meta" title={c.path}>

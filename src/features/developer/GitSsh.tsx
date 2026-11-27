@@ -12,7 +12,7 @@ type Tab = "repos" | "ssh" | "config";
 export default function GitSsh() {
   const [tab, setTab] = useState<Tab>("repos");
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader title="Git and SSH" subtitle="Repositories in your home folder, your SSH keys and hosts, and Git configuration." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "repos", label: "Repositories" }, { id: "ssh", label: "SSH" }, { id: "config", label: "Configuration" }]} />
       {tab === "repos" && <Repos />}
@@ -127,7 +127,7 @@ function Ssh() {
   if (!data) return <Skeleton variant="panels" count={2} />;
   const [keys, hosts] = data;
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <Panel
         title="Your keys"
@@ -225,7 +225,7 @@ function Config() {
   if (error) return <Notice tone="warn">{error}</Notice>;
   if (!data) return <Skeleton variant="panels" count={2} />;
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <Panel title="Global Git configuration" meta="~/.gitconfig">
         {data[0].length ? <KV rows={data[0]} /> : <Empty>No global settings. Set your name with: git config --global user.name "Your Name"</Empty>}
       </Panel>

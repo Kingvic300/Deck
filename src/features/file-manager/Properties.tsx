@@ -5,6 +5,7 @@ import type { DirSize, FileEntry, FileProperties, Preview } from "../../types/sy
 import { bytes, fmtDate } from "../../utils/format";
 import { Button } from "../../components/ui";
 import { typeLabel } from "./icons";
+import { MediaView, mediaKind } from "./Media";
 
 type Algo = "md5" | "sha256" | "sha512";
 
@@ -29,7 +30,8 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
         if (!alive) return;
         setProps(p);
         // Previews load only for the selected file and are dropped when the selection changes.
-        if (p.entry.kind === "file") api.preview(target).then((pv) => alive && setPreview(pv)).catch(() => {});
+        // Images, video and audio stream through the asset protocol instead.
+        if (p.entry.kind === "file" && !mediaKind(p.entry.name)) api.preview(target).then((pv) => alive && setPreview(pv)).catch(() => {});
       })
       .catch((e) => alive && setError(errorMessage(e)));
     return () => {
@@ -78,6 +80,12 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
       </div>
       {error && <p className="text-bad">{error}</p>}
 
+      {props?.entry.kind === "file" && mediaKind(props.entry.name) && (
+        <div className="mb-4">
+          <MediaView path={props.entry.path} name={props.entry.name} className="max-h-64 w-full rounded border border-line bg-raised" />
+          <p className="mt-1 text-meta text-fg-3">Space opens a large preview.</p>
+        </div>
+      )}
       {preview?.kind === "image" && <img src={preview.dataUrl} alt="" className="mb-4 max-h-64 w-full rounded border border-line bg-raised object-contain" />}
       {preview?.kind === "text" && (
         <pre className="selectable mb-4 max-h-72 overflow-auto rounded border border-line bg-raised p-2 font-mono text-meta whitespace-pre-wrap text-fg-2">

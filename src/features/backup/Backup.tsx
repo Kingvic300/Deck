@@ -57,7 +57,7 @@ export default function Backup() {
   const installed = (t: "restic" | "borg") => !!tools[t];
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Backup and Recovery"
         subtitle="Encrypted, deduplicated backups with restic or BorgBackup, and system snapshots with Timeshift."

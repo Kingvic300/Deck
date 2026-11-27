@@ -15,7 +15,7 @@ export default function Notifications() {
     window.dispatchEvent(new Event("deck:notifications-read"));
   }, [data?.length]);
   return (
-    <div className="max-w-4xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Notifications" subtitle="Alerts from automation rules, backups and Deck itself." />
       <Panel>
         <SettingRow title="Show desktop notifications" description="Alerts also appear as pop-ups from your desktop (notify-send). They are always kept in the list below.">

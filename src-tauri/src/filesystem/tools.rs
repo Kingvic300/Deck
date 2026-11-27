@@ -324,3 +324,96 @@ mod tests {
         fs::remove_dir_all(&base).unwrap();
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Thumbnails
+
+const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "ico"];
+const VIDEO_EXT: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "wmv", "flv", "ogv"];
+
+/// file:// URI as the FreeDesktop thumbnail spec hashes it: every byte outside the unreserved
+/// set and "/" is percent-encoded.
+fn file_uri(p: &Path) -> String {
+    let mut s = String::from("file://");
+    for b in p.as_os_str().as_encoded_bytes() {
+        let c = *b as char;
+        if c.is_ascii_alphanumeric() || "-._~/".contains(c) {
+            s.push(c);
+        } else {
+            s.push_str(&format!("%{b:02X}"));
+        }
+    }
+    s
+}
+
+/// A displayable image for `path`: the file itself for images, an existing FreeDesktop
+/// thumbnail, or one Deck makes for videos (ffmpeg) and PDFs (pdftoppm). None when there is no
+/// way to show it.
+pub fn thumbnail(path: &str) -> AppResult<Option<String>> {
+    let p = checked(path)?;
+    let meta = fs::metadata(&p)?;
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if IMAGE_EXT.contains(&ext.as_str()) {
+        return Ok(Some(p.to_string_lossy().into_owned()));
+    }
+    let home = PathBuf::from(std::env::var("HOME").unwrap_or_default());
+    let hash: String = md5::Md5::digest(file_uri(&p).as_bytes()).iter().map(|b| format!("{b:02x}")).collect();
+    for size in ["large", "normal", "x-large"] {
+        let t = home.join(".cache/thumbnails").join(size).join(format!("{hash}.png"));
+        if t.exists() {
+            return Ok(Some(t.to_string_lossy().into_owned()));
+        }
+    }
+    let dir = home.join(".cache/deck/thumbnails");
+    fs::create_dir_all(&dir)?;
+    let out = dir.join(format!("{hash}.jpg"));
+    let fresh = fs::metadata(&out).and_then(|m| m.modified()).ok().zip(meta.modified().ok()).is_some_and(|(t, s)| t >= s);
+    if fresh {
+        return Ok(Some(out.to_string_lossy().into_owned()));
+    }
+    let src = p.to_string_lossy().into_owned();
+    let dst = out.to_string_lossy().into_owned();
+    let made = if VIDEO_EXT.contains(&ext.as_str()) && crate::environment::which("ffmpeg").is_some() {
+        // A frame a few seconds in is more telling than a black first frame.
+        let o = crate::exec::run("ffmpeg", &["-y", "-loglevel", "error", "-ss", "3", "-i", &src, "-frames:v", "1", "-vf", "scale=384:-2", &dst], std::time::Duration::from_secs(20))?;
+        if !o.ok() || !out.exists() {
+            crate::exec::run("ffmpeg", &["-y", "-loglevel", "error", "-i", &src, "-frames:v", "1", "-vf", "scale=384:-2", &dst], std::time::Duration::from_secs(20))?;
+        }
+        out.exists()
+    } else if ext == "pdf" && crate::environment::which("pdftoppm").is_some() {
+        let stem = dir.join(&hash).to_string_lossy().into_owned();
+        crate::exec::run("pdftoppm", &["-jpeg", "-f", "1", "-l", "1", "-singlefile", "-scale-to", "384", &src, &stem], std::time::Duration::from_secs(20))?;
+        out.exists()
+    } else {
+        false
+    };
+    Ok(made.then_some(dst))
+}
+
+#[cfg(test)]
+mod thumb_tests {
+    #[test]
+    fn uri_encoding() {
+        assert_eq!(super::file_uri(std::path::Path::new("/home/a b/ü.png")), "file:///home/a%20b/%C3%BC.png");
+    }
+}
+
+#[cfg(test)]
+mod video_thumb_test {
+    /// Needs ffmpeg and a test video: `cargo test video_thumbnail -- --ignored`.
+    #[test]
+    #[ignore]
+    fn video_thumbnail() {
+        let dir = std::env::temp_dir().join(format!("deck-vid-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let v = dir.join("clip.mp4");
+        let ok = std::process::Command::new("ffmpeg").args(["-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=duration=5:size=320x180:rate=10", "-pix_fmt", "yuv420p"]).arg(&v).status().map(|s| s.success()).unwrap_or(false);
+        if !ok {
+            return; // no ffmpeg here
+        }
+        let t = super::thumbnail(v.to_str().unwrap()).unwrap().expect("thumbnail made");
+        assert!(std::fs::metadata(&t).unwrap().len() > 500);
+        let _ = std::fs::remove_file(t);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+}

@@ -1,5 +1,5 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
-import { invoke } from "@tauri-apps/api/core";
+import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
@@ -65,6 +65,7 @@ export const api = {
   search: (root: string, query: string, includeHidden: boolean) => call<SearchResult>("fs_search", { root, query, includeHidden }),
   dirSize: (path: string) => call<DirSize>("fs_dir_size", { path }),
   cancelScans: () => call<void>("fs_cancel_scans"),
+  thumbnail: (path: string) => call<string | null>("fs_thumbnail", { path }),
   saveText: (path: string, contents: string) => call<void>("save_text", { path, contents }),
   processes: () => call<ProcessRow[]>("proc_list"),
   processDetails: (pid: number) => call<ProcessDetails>("proc_details", { pid }),
@@ -192,7 +193,7 @@ export const api = {
   shortcuts: () => call<{ keys: string; command: string; editable: boolean }[]>("pers_shortcuts"),
   setShortcut: (keys: string, command: string | null) => call<void>("pers_set_shortcut", { keys, command }),
   launchSettings: (which: "panel" | "mouse" | "display" | "appearance") => call<void>("pers_launch", { which }),
-  clipboard: () => call<[{ id: number; at: number; text: string; pinned: boolean }[], string[]]>("clip_list"),
+  clipboard: () => call<[{ id: number; at: number; text: string; image: string | null; pinned: boolean }[], string[]]>("clip_list"),
   clipCopy: (id: number) => call<void>("clip_copy", { id }),
   clipPin: (id: number, pinned: boolean) => call<void>("clip_pin", { id, pinned }),
   clipDelete: (id: number | null) => call<void>("clip_delete", { id }),
@@ -234,3 +235,12 @@ export async function exportText(defaultName: string, contents: string): Promise
   await api.saveText(path, contents);
   return path;
 }
+
+/** URL the web view can load a local file from (images, video, audio), within the asset scope. */
+export const assetUrl = (path: string) => convertFileSrc(path);
+
+export const MEDIA = {
+  image: /\.(png|jpe?g|gif|webp|svg|bmp|avif|ico)$/i,
+  video: /\.(mp4|mkv|webm|mov|avi|m4v|ogv)$/i,
+  audio: /\.(mp3|ogg|oga|opus|flac|wav|m4a|aac)$/i,
+};

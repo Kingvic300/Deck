@@ -503,7 +503,7 @@ function BenchmarkTab() {
   }, []);
   const options = [home, ...mounts.flatMap((m) => m.mountpoints).filter((m) => m !== "/" && !m.startsWith("/boot"))].filter(Boolean);
   return (
-    <div className="max-w-3xl">
+    <div>
       <p className="mb-3 text-fg-2">Writes a 256 MiB test file with fsync, reads it back after dropping it from the page cache, then deletes it. Needs 512 MiB free.</p>
       <div className="mb-4 flex items-center gap-2">
         <Select label="Where to test" value={dir || null} onChange={setDir} options={[...new Set(options)].map((o) => ({ value: o, label: o }))} className="min-w-52 font-mono" />

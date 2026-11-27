@@ -13,7 +13,7 @@ type Tab = "calc" | "units" | "color" | "qr" | "notes" | "timer" | "workspaces" 
 export default function Productivity() {
   const [tab, setTab] = useState<Tab>("calc");
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title="Productivity Tools" />
       <Tabs
         value={tab}

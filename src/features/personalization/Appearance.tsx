@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Check } from "lucide-react";
-import { api, errorMessage } from "../../services/api";
+import { api, assetUrl, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { cx, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { DeskSettings } from "./shared";
 
 export default function DesktopAppearance() {
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Appearance" subtitle="Themes, icons, cursors, fonts and wallpaper for your desktop. Deck’s own look is in Settings → Appearance." />
       <DeskSettings groups={["Appearance", "Fonts"]} />
       <Wallpapers />
@@ -15,25 +15,10 @@ export default function DesktopAppearance() {
   );
 }
 
-/** Loads the image only when the tile scrolls into view. */
 function Thumb({ path, selected, onPick }: { path: string; selected: boolean; onPick: () => void }) {
-  const ref = useRef<HTMLButtonElement>(null);
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const io = new IntersectionObserver((entries) => {
-      if (entries.some((e) => e.isIntersecting)) {
-        io.disconnect();
-        api.wallpaperPreview(path).then(setSrc).catch(() => setSrc(""));
-      }
-    });
-    io.observe(el);
-    return () => io.disconnect();
-  }, [path]);
   return (
-    <button ref={ref} type="button" onClick={onPick} title={path} className={cx("group relative aspect-video overflow-hidden rounded-md border", selected ? "border-accent ring-2 ring-accent/40" : "border-line hover:border-line-strong")}>
-      {src ? <img src={src} alt="" className="size-full object-cover" /> : <div className="skeleton size-full" />}
+    <button type="button" onClick={onPick} title={path} className={cx("group relative aspect-video overflow-hidden rounded-md border", selected ? "border-accent ring-2 ring-accent/40" : "border-line hover:border-line-strong")}>
+      <img src={assetUrl(path)} alt="" loading="lazy" className="size-full bg-raised object-cover" />
       {selected && (
         <span className="absolute top-1.5 right-1.5 grid size-5 place-items-center rounded-full bg-accent text-on-accent">
           <Check className="size-3" />

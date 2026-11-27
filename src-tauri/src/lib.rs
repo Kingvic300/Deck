@@ -92,6 +92,7 @@ pub fn run() {
             commands::fs_search,
             commands::fs_dir_size,
             commands::fs_cancel_scans,
+            commands::fs_thumbnail,
             commands::save_text,
             processes::proc_list,
             processes::proc_details,

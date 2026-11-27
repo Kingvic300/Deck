@@ -17,7 +17,7 @@ export default function Cleanup() {
   const total = cats.reduce((s, c) => s + c.size, 0);
 
   return (
-    <div className="max-w-4xl">
+    <div>
       <PageHeader
         title="Cleanup"
         subtitle="Space you can reclaim. Each category shows exactly what clearing does, and nothing is removed until you confirm."

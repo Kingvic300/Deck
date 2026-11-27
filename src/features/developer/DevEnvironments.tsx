@@ -10,7 +10,7 @@ type Tab = "toolchains" | "path" | "env" | "venvs";
 export default function DevEnvironments() {
   const [tab, setTab] = useState<Tab>("toolchains");
   return (
-    <div className="max-w-6xl">
+    <div>
       <PageHeader title="Development Environments" subtitle="Language toolchains on this machine, your PATH and environment variables." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "toolchains", label: "Toolchains" }, { id: "path", label: "PATH" }, { id: "env", label: "Environment variables" }, { id: "venvs", label: "Python environments" }]} />
       {tab === "toolchains" && <Toolchains />}
@@ -54,7 +54,7 @@ function PathTab() {
   if (error) return <Notice tone="warn">{error}</Notice>;
   if (!data) return <Skeleton count={8} />;
   return (
-    <div className="max-w-4xl">
+    <div>
       <p className="mb-3 text-fg-2">Folders searched for programs, in order. The first match wins. This is Deck’s PATH, which comes from your login session.</p>
       <ol className="divide-y divide-line-soft rounded-md border border-line bg-surface">
         {data.path.map((p, i) => (
@@ -145,7 +145,7 @@ function Venvs() {
   if (!data) return <Skeleton count={5} label="Looking for virtual environments in your projects" showLabel />;
   if (!data.length) return <Empty>No Python virtual environments (.venv, venv or env folders with pyvenv.cfg) found.</Empty>;
   return (
-    <table className="w-full max-w-4xl">
+    <table className="w-full">
       <tbody>
         {data.map((v) => (
           <tr key={v.path} className="border-t border-line-soft">

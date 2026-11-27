@@ -13,7 +13,7 @@ const THEMES: { id: Settings["theme"]; label: string; icon: typeof Sun }[] = [
 export default function Appearance() {
   const { settings, set } = useSettings();
   return (
-    <div className="max-w-3xl">
+    <div>
       <PageHeader title="Appearance" subtitle="How Deck itself looks. Desktop themes are under Personalization." />
       <Panel>
         <SettingRow title="Theme" description="System follows your desktop's light or dark preference.">

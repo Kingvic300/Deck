@@ -21,7 +21,7 @@ type Tab = "audit" | "ssh" | "auth" | "apps";
 export default function SecurityCenter() {
   const [tab, setTab] = useState<Tab>("audit");
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader title="Security Center" subtitle="Checks based on evidence from this machine. Issues are confirmed problems; potential risks depend on how the machine is used." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "audit", label: "Audit" }, { id: "ssh", label: "SSH access" }, { id: "auth", label: "Authentication log" }, { id: "apps", label: "App permissions" }]} />
       {tab === "audit" && <Audit />}

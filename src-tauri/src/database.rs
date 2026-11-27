@@ -77,6 +77,7 @@ const MIGRATIONS: &[&str] = &[
         source TEXT NOT NULL,
         read   INTEGER NOT NULL DEFAULT 0
     );",
+    "ALTER TABLE clipboard ADD COLUMN image TEXT;",
 ];
 
 pub struct Db(Mutex<Connection>);

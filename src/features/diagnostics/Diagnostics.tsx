@@ -51,7 +51,7 @@ export default function Diagnostics() {
   const problems = (data ?? []).filter((f) => f.severity === "critical" || f.severity === "warning").length;
 
   return (
-    <div className="max-w-5xl">
+    <div>
       <PageHeader
         title="Diagnostics"
         subtitle="Health checks based on measurements and logs from this machine. Nothing is reported without evidence."

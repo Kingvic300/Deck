@@ -309,7 +309,7 @@ function Orphans({ onMsg }: { onMsg: (m: Msg) => void }) {
   const [confirm, setConfirm] = useState(false);
   if (error) return <Notice tone="warn">{error}</Notice>;
   return (
-    <div className="max-w-3xl">
+    <div>
       <p className="mb-3 text-fg-2">Packages installed as dependencies that nothing needs any more, as reported by `apt-get autoremove`.</p>
       {loading && <Skeleton count={6} />}
       {data && data.length === 0 && <Empty>No unused dependencies.</Empty>}

@@ -37,7 +37,7 @@ export default function Power() {
       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Power Manager"
         actions={

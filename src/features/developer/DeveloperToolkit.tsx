@@ -24,7 +24,7 @@ export default function DeveloperToolkit() {
   const reclaim = (repos ?? []).flatMap((r) => r.artifacts.map(([n, s]) => ({ repo: r, dir: `${r.path}/${n}`, name: n, size: s }))).sort((a, b) => b.size - a.size);
 
   return (
-    <div className="max-w-6xl space-y-4">
+    <div className="space-y-4">
       <PageHeader title="Developer Toolkit" subtitle="Servers you are running, database services and the space your projects’ build output takes." />
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
 

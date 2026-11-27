@@ -90,7 +90,7 @@ export default function Automation() {
       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }));
 
   return (
-    <div className="max-w-5xl space-y-4">
+    <div className="space-y-4">
       <PageHeader
         title="Automation"
         subtitle="When something happens, do something. Rules run while Deck is open, are checked every 30 seconds, and every run is recorded below."
