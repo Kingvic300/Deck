@@ -67,6 +67,13 @@
   .copy { flex: none; height: 100%; padding: 0 14px; border: 0; border-left: 1px solid var(--line); background: none; color: var(--fg-3); font: 500 12px var(--mono); cursor: pointer; }
   .copy:hover { color: var(--fg); background: var(--raised); }
   .copy.done { color: var(--ok); }
+  .install { margin-bottom: 18px; max-width: 720px; }
+  .install .label { margin-bottom: 10px; }
+  .cmd.big { display: flex; width: 100%; height: 56px; font-size: 15px; color: var(--fg); border-color: var(--line-strong); }
+  .cmd.big code::before { color: var(--accent); }
+  .cmd.big .copy { padding: 0 18px; font-size: 13px; }
+  .primary.alt { background: none; color: var(--fg); border: 1px solid var(--line-strong); height: 44px; font-size: 15px; }
+  .primary.alt:hover { background: var(--surface); }
   .fine { margin: 16px 0 0; color: var(--fg-3); font-size: 14px; }
   .fine a { color: var(--fg-2); }
 
@@ -124,6 +131,9 @@
   .rule p { margin: 0; color: var(--fg-2); font-size: 15px; }
 
   /* Downloads */
+  .quick { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr); gap: 24px; align-items: center; padding: 24px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); }
+  .quick b { display: block; font-size: 17px; font-weight: 600; }
+  .quick .for { color: var(--fg-3); font-size: 14px; }
   .files { border-top: 1px solid var(--line); }
   .file { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 1.4fr) 80px minmax(0, 1.6fr) auto; gap: 24px; align-items: center; padding: 20px 0; border-bottom: 1px solid var(--line-soft); }
   .file b { font-size: 17px; font-weight: 600; display: block; }
@@ -173,6 +183,7 @@
     .swap td:first-child { white-space: normal; }
     .file { grid-template-columns: 1fr auto; }
     .file .size, .file .cmd { display: none; }
+    .quick { grid-template-columns: 1fr; }
     .release { grid-template-columns: 1fr; gap: 12px; }
   }
   @media (max-width: 640px) {
@@ -184,7 +195,8 @@
     .swap td { display: block; width: auto !important; padding: 0; border: 0; }
     .swap tr { display: block; padding: 16px 0; border-bottom: 1px solid var(--line-soft); }
     .swap td:nth-child(2) { margin-top: 6px; }
-    .hero .cmd { display: none; }
+    .quick { grid-template-columns: 1fr; padding: 18px; }
+    .cmd.big { font-size: 12.5px; }
     .ver { display: none; }
     footer { grid-template-columns: 1fr; }
     footer nav { justify-content: flex-start; }
@@ -215,14 +227,17 @@
       <div class="label">Linux control center · free and open source</div>
       <h1>Everything your Linux machine is doing. <span>In one window.</span></h1>
       <p class="lede">Deck brings <b>processes, services, packages, storage, network, firewall, logs, Docker and backups</b> together in one fast desktop app, so you can see what’s going on and fix it without memorising a dozen commands or opening a dozen tools.</p>
+      <div class="install">
+        <div class="label">Install with one command</div>
+        <div class="cmd big"><code>curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh">Copy</button></div>
+      </div>
       <div class="actions">
-        <a id="cta" class="primary" href="https://github.com/Kingvic300/Deck/releases/latest">
+        <a id="cta" class="primary alt" href="https://github.com/Kingvic300/Deck/releases/latest">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg>
           <span id="cta-label">Download for Linux</span> <small id="cta-size"></small>
         </a>
-        <div class="cmd" id="hero-cmd" hidden><code></code><button class="copy" type="button">Copy</button></div>
       </div>
-      <p class="fine" id="cta-meta">.deb for Debian, Ubuntu, Kali and Mint · AppImage for any distribution · .rpm for Fedora and openSUSE. <a href="#download">All downloads</a></p>
+      <p class="fine" id="cta-meta">The command picks the right package for your distribution: .deb for Debian, Ubuntu, Kali and Mint, .rpm for Fedora and openSUSE, AppImage for the rest. <a href="install.sh">Read the script</a> · <a href="#download">All downloads</a></p>
     </div>
     <dl class="spec">
       <div><dt>Latest version</dt><dd id="spec-ver">0.1.0</dd></div>
@@ -329,8 +344,13 @@
   <section id="download" class="x">
     <div class="head">
       <div><div class="label">Download</div><h2>Install it in a minute.</h2></div>
-      <p id="version-line">Pick the package for your distribution. Copy the command next to it and run it in the folder you downloaded to.</p>
+      <p id="version-line">One command installs the right package for your distribution, or pick a package below.</p>
     </div>
+    <div class="quick">
+      <div><b>Quickest: one command</b><span class="for">Downloads the latest release and installs it with your package manager. Asks for your password once.</span></div>
+      <div class="cmd big"><code>curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh</code><button class="copy" type="button" data-copy="curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh">Copy</button></div>
+    </div>
+    <div class="label" style="margin: 40px 0 14px">Or download a package yourself</div>
     <div class="files" id="files"><p class="empty">Loading the latest release…</p></div>
     <div class="after">
       <div><b>Updates itself</b><p>Deck checks GitHub for new versions and installs them in the background, then asks before restarting. You can turn this off in Settings.</p></div>
@@ -363,9 +383,9 @@
 (() => {
   const REPO = "Kingvic300/Deck";
   const KINDS = [
-    { test: (n) => n.endsWith(".deb"), name: "Debian package", label: "Debian, Ubuntu, Kali, Mint", how: (n) => `sudo apt install ./${n}` },
-    { test: (n) => n.endsWith(".appimage"), name: "AppImage", label: "Any distribution", how: (n) => `chmod +x ${n} && ./${n}` },
-    { test: (n) => n.endsWith(".rpm"), name: "RPM package", label: "Fedora, openSUSE", how: (n) => `sudo dnf install ./${n}` },
+    { test: (n) => n.endsWith(".deb"), name: "Debian package", label: "Debian, Ubuntu, Kali, Mint", how: (n) => `cd ~/Downloads && sudo apt install ./${n}` },
+    { test: (n) => n.endsWith(".appimage"), name: "AppImage", label: "Any distribution", how: (n) => `cd ~/Downloads && chmod +x ${n} && ./${n}` },
+    { test: (n) => n.endsWith(".rpm"), name: "RPM package", label: "Fedora, openSUSE", how: (n) => `cd ~/Downloads && sudo dnf install ./${n}` },
   ];
   const $ = (id) => document.getElementById(id);
   const classify = (name) => KINDS.findIndex((k) => k.test(name.toLowerCase()));
@@ -420,7 +440,7 @@
       const v = latest.tag_name.replace(/^v/, "");
       $("ver").textContent = `v${v}`;
       $("spec-ver").textContent = `${v} · ${new Date(latest.published_at).toLocaleDateString(undefined, { day: "numeric", month: "short" })}`;
-      $("version-line").textContent = `Deck ${v}, released ${day(latest.published_at)}. Copy the command next to a package and run it in the folder you downloaded to.`;
+      $("version-line").textContent = `Deck ${v}, released ${day(latest.published_at)}. One command installs the right package for your distribution, or pick a package below.`;
 
       const files = latest.assets.map((a) => ({ a, k: classify(a.name) })).filter((x) => x.k >= 0).sort((x, y) => x.k - y.k);
       const best = files.find((f) => f.k === preferred) ?? files[0];
@@ -440,10 +460,6 @@
         $("cta-size").textContent = size(best.a.size);
         const sizes = files.map((f) => f.a.size).sort((x, y) => x - y);
         $("spec-size").textContent = sizes.length > 1 ? `${size(sizes[0])} – ${size(sizes.at(-1))}` : size(sizes[0]);
-        const hc = $("hero-cmd");
-        hc.querySelector("code").textContent = KINDS[best.k].how(best.a.name);
-        hc.querySelector(".copy").dataset.copy = KINDS[best.k].how(best.a.name);
-        hc.hidden = false;
       }
 
       $("release-list").innerHTML = releases

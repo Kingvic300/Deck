@@ -41,7 +41,18 @@ what was verified on real hardware and what was not, is in [docs/FEATURES.md](do
 
 ## Installing
 
-Get the package for your distribution from the [download page](https://kingvic300.github.io/Deck/):
+One command downloads the latest release and installs it with your package manager:
+
+```sh
+curl -fsSL https://kingvic300.github.io/Deck/install.sh | sh
+```
+
+It uses the `.deb` on Debian, Ubuntu, Kali and Mint, the `.rpm` on Fedora and openSUSE, and the
+AppImage (in `~/.local/bin`, with a menu entry) everywhere else. Read it first at
+[site/install.sh](site/install.sh); `DECK_DRY_RUN=1` prints what it would do without installing.
+
+Or download a package from the [download page](https://kingvic300.github.io/Deck/) and run the
+command from the folder you saved it to (usually `~/Downloads`):
 
 | For | File | Install |
 | :-- | :-- | :-- |
