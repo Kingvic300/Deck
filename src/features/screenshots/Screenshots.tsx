@@ -111,7 +111,7 @@ export default function Screenshots() {
         ) : (
           <ul className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(13rem, 1fr))" }}>
             {list.data.map((c) => (
-              <li key={c.path} className="rounded-md border border-line bg-surface p-2">
+              <li key={c.path} className="rounded-lg border border-line bg-surface p-2">
                 {c.video ? <video src={assetUrl(c.path)} controls preload="metadata" className="aspect-video w-full rounded bg-black" /> : <Thumb path={c.path} />}
                 <div className="mt-2 flex items-center gap-1">
                   <div className="min-w-0 flex-1">

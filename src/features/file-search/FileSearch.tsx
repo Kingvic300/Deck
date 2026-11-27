@@ -107,7 +107,7 @@ export default function FileSearch() {
           {result.entries.length === 0 ? (
             <Empty>Nothing matches “{query}”.</Empty>
           ) : (
-            <table className="num w-full rounded-md border border-line bg-surface">
+            <table className="num w-full rounded-lg border border-line bg-surface">
               <thead className="text-meta text-fg-3">
                 <tr>
                   <th className="px-3 py-2 text-left font-normal">Name</th>

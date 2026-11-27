@@ -65,7 +65,7 @@ export function Shell() {
                 <Suspense fallback={<div className="p-6"><Skeleton variant="page" /></div>}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
               </ModuleBoundary>
             ) : (
-              <div className="px-6 py-6">
+              <div className="px-8 pt-7 pb-10">
                 <ModuleBoundary id={route}>
                   <Suspense fallback={<Skeleton variant="page" />}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
                 </ModuleBoundary>

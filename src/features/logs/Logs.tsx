@@ -140,7 +140,7 @@ function Journal() {
         {counts.err > 0 && <span className="text-bad">{counts.err} errors</span>}
         {counts.warn > 0 && <span className="text-warn">{counts.warn} warnings</span>}
       </div>
-      <div className="min-h-0 flex-1 overflow-auto rounded-md border border-line bg-surface">
+      <div className="min-h-0 flex-1 overflow-auto rounded-lg border border-line bg-surface">
         {loading && !entries ? (
           <div className="p-4">
             <Skeleton count={14} />
@@ -187,7 +187,7 @@ function Files() {
   if (error) return <Notice tone="warn">{error}</Notice>;
   return (
     <div className="flex min-h-0 flex-1 gap-4 pb-6">
-      <ul className="w-80 shrink-0 overflow-y-auto rounded-md border border-line bg-surface">
+      <ul className="w-80 shrink-0 overflow-y-auto rounded-lg border border-line bg-surface">
         {!data && (
           <li className="p-3">
             <Skeleton count={10} />
@@ -204,7 +204,7 @@ function Files() {
           </li>
         ))}
       </ul>
-      <div className="min-w-0 flex-1 overflow-auto rounded-md border border-line bg-surface p-3">
+      <div className="min-w-0 flex-1 overflow-auto rounded-lg border border-line bg-surface p-3">
         {!sel ? <Empty>Pick a log file. Deck shows its last 1,000 lines.</Empty> : text == null ? <Skeleton count={14} /> : <pre className="selectable font-mono text-meta whitespace-pre-wrap text-fg-2">{text}</pre>}
       </div>
     </div>

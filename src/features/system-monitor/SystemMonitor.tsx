@@ -273,7 +273,7 @@ export default function SystemMonitor() {
           })}
         </ul>
 
-        <section className="rounded-md border border-line bg-surface p-4">
+        <section className="rounded-lg border border-line bg-surface p-4">
           <header className="mb-3 flex items-baseline gap-3">
             <h2 className="text-title font-semibold">{r.title}</h2>
             <span className="truncate text-meta text-fg-3">{r.sub}</span>

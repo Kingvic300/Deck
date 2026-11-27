@@ -7,18 +7,21 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-/** A titled block. No header bar or icon: the title row is part of the content. */
+/**
+ * A group: the title sits above, the box holds only the content (like a settings list), so
+ * pages read as sections rather than a wall of identical cards with header bars.
+ */
 export function Panel({ title, meta, actions, children, className }: { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cx("rounded-md border border-line bg-surface p-4", className)}>
-      {title && (
-        <header className="mb-3 flex items-baseline gap-2">
-          <h2 className="font-semibold">{title}</h2>
+    <section className={className}>
+      {(title || actions) && (
+        <header className="mb-2 flex min-h-7 items-baseline gap-2 px-0.5">
+          {title && <h2 className="text-title font-semibold tracking-tight">{title}</h2>}
           {meta && <span className="truncate text-meta text-fg-3">{meta}</span>}
           <div className="ml-auto flex items-center gap-1 self-center text-fg-3">{actions}</div>
         </header>
       )}
-      {children}
+      <div className="rounded-lg border border-line bg-surface px-4 py-3">{children}</div>
     </section>
   );
 }
@@ -38,12 +41,12 @@ export function Readout({ value, unit, label, tone }: { value: ReactNode; unit?:
 
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex items-end gap-4">
-      <div>
+    <div className="mb-6 flex items-end gap-4">
+      <div className="min-w-0">
         <h1 className="text-page font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-0.5 text-fg-2">{subtitle}</p>}
+        {subtitle && <p className="mt-1 max-w-3xl text-fg-2">{subtitle}</p>}
       </div>
-      <div className="ml-auto flex items-center gap-2">{actions}</div>
+      <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
     </div>
   );
 }
@@ -95,12 +98,13 @@ export function StatusBadge({ status }: { status: Status }) {
   return <span className={cx("rounded px-1.5 py-px text-meta font-medium whitespace-nowrap", STATUS_STYLE[status])}>{STATUS_LABEL[status]}</span>;
 }
 
+/** A note in the flow of the page: a rule on the left instead of another box. */
 export function Notice({ tone = "info", children }: { tone?: "info" | "warn"; children: ReactNode }) {
   const Icon = tone === "warn" ? AlertTriangle : Info;
   return (
-    <div className={cx("flex gap-2.5 rounded-md border px-3 py-2.5", tone === "warn" ? "border-warn/30 bg-warn/8" : "border-line bg-raised")}>
+    <div className={cx("flex gap-2.5 border-l-2 py-1 pr-2 pl-3", tone === "warn" ? "border-warn" : "border-line-strong")}>
       <Icon className={cx("mt-0.5 size-4 shrink-0", tone === "warn" ? "text-warn" : "text-fg-3")} />
-      <div className="text-fg-2">{children}</div>
+      <div className={tone === "warn" ? "text-fg" : "text-fg-2"}>{children}</div>
     </div>
   );
 }
@@ -136,14 +140,16 @@ export function Skeleton({ variant = "rows", count, label, showLabel }: { varian
     body = (
       <div className="grid gap-3 lg:grid-cols-2">
         {Array.from({ length: n }, (_, i) => (
-          <div key={i} className="space-y-3 rounded-md border border-line bg-surface p-4">
+          <div key={i} className="space-y-3">
             <Bone className="h-4 w-28" />
+            <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
             {Array.from({ length: 4 }, (_, j) => (
               <div key={j} className="flex gap-4">
                 <Bone className="h-3 w-24" />
                 <Bone className="h-3" style={{ width: WIDTHS[(i + j) % WIDTHS.length], maxWidth: "55%" }} />
               </div>
             ))}
+            </div>
           </div>
         ))}
       </div>
@@ -168,7 +174,7 @@ export function Skeleton({ variant = "rows", count, label, showLabel }: { varian
     body = (
       <div className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))" }}>
         {Array.from({ length: n }, (_, i) => (
-          <div key={i} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+          <div key={i} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
             <Bone className="size-9 shrink-0 rounded-md" />
             <div className="flex-1 space-y-2">
               <Bone className="h-3.5 w-1/2" />
@@ -211,7 +217,7 @@ export function Button({ children, onClick, variant = "default", disabled, title
       className={cx(
         "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-body font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4",
         variant === "primary" && "bg-accent text-on-accent hover:brightness-110",
-        variant === "default" && "border border-line-strong bg-raised hover:bg-hover",
+        variant === "default" && "border border-line bg-raised hover:border-line-strong hover:bg-hover",
         variant === "ghost" && "text-fg-2 hover:bg-hover hover:text-fg",
         className,
       )}

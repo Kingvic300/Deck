@@ -77,7 +77,7 @@ export default function Updates() {
           <div className="mb-4 flex items-end gap-10">
             <Readout value={updates.length} unit="updates" label={age != null ? `package lists refreshed ${duration(age)} ago` : undefined} />
             <Readout value={security} unit="security" label={security ? "from security repositories" : "none marked as security"} tone={security ? "warn" : undefined} />
-            <label className="ml-auto flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+            <label className="ml-auto flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
               <Search className="size-3.5 text-fg-3" />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter packages" className="w-full bg-transparent focus-visible:outline-none" />
             </label>

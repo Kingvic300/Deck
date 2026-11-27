@@ -5,7 +5,7 @@ description = "Deck — Linux desktop control center"
 authors = ["Deck contributors"]
 license = "MIT"
 edition = "2021"
-rust-version = "1.77"
+rust-version = "1.85"
 
 [lib]
 name = "deck_lib"

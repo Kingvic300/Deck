@@ -33,7 +33,7 @@ function Repos() {
     <div className="flex gap-4">
       <div className="min-w-0 flex-1">
         <div className="mb-3 flex items-center gap-2">
-          <label className="flex h-8 w-72 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+          <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 text-fg-3" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories" className="w-full bg-transparent focus-visible:outline-none" />
           </label>
@@ -72,7 +72,7 @@ function Repos() {
 function RepoPanel({ r, onClose }: { r: Repo; onClose: () => void }) {
   const { data, error } = usePoll(() => api.repoDetails(r.path), { interval: null, deps: [r.path] });
   return (
-    <aside className="sticky top-0 panel-tall w-120 shrink-0 self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
+    <aside className="sticky top-0 panel-tall w-120 shrink-0 self-start overflow-y-auto rounded-lg border border-line bg-surface p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="text-title font-semibold">{r.name}</h2>

@@ -65,7 +65,7 @@ export default function Dashboard() {
         </div>
       )}
       {/* Masonry columns: panels of different heights pack without holes. Order runs down each column. */}
-      <div className="gap-3 lg:columns-2 2xl:columns-3">
+      <div className="gap-5 lg:columns-2 2xl:columns-3">
         {slots.map((s, i) => {
           const w = WIDGETS.find((x) => x.id === s.id)!;
           return (
@@ -73,7 +73,7 @@ export default function Dashboard() {
               key={s.id}
               title={w.title}
               meta={w.meta?.(m)}
-              className={cx("mb-3 inline-block w-full break-inside-avoid", s.wide && "span-all", editing && "border-dashed border-line-strong")}
+              className={cx("masonry-item", s.wide && "span-all", editing && "border-dashed border-line-strong")}
               actions={
                 editing && (
                   <>

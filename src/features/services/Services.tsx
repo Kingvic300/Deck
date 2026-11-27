@@ -65,7 +65,7 @@ function ServiceList() {
       <div className="min-w-0 flex-1">
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <Select label="Service scope" value={user ? "user" : "system"} onChange={(v) => { setUser(v === "user"); setSel(null); }} options={[{ value: "system", label: "System services" }, { value: "user", label: "Your user services" }]} />
-          <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+          <label className="flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 text-fg-3" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter services" className="w-full bg-transparent focus-visible:outline-none" />
           </label>
@@ -126,7 +126,7 @@ function ServicePanel({ s, busy, onAct, onClose }: { s: Service; busy: boolean; 
   const running = s.active === "active";
   const canToggle = s.enabled === "enabled" || s.enabled === "disabled";
   return (
-    <aside className="sticky top-0 flex panel-tall w-120 shrink-0 flex-col self-start overflow-y-auto rounded-md border border-line bg-surface p-4">
+    <aside className="sticky top-0 flex panel-tall w-120 shrink-0 flex-col self-start overflow-y-auto rounded-lg border border-line bg-surface p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-mono text-title font-semibold">{s.unit}</h2>
@@ -224,7 +224,7 @@ function BootTab() {
   const slow = data.blame.filter(([, s]) => s >= 5);
   return (
     <div className="space-y-4">
-      <pre className="selectable rounded-md border border-line bg-surface p-3 font-mono text-meta whitespace-pre-wrap">{data.summary}</pre>
+      <pre className="selectable rounded-lg border border-line bg-surface p-3 font-mono text-meta whitespace-pre-wrap">{data.summary}</pre>
       <p className="text-fg-2">
         Default target: <span className="font-mono">{data.defaultTarget}</span>
       </p>

@@ -15,7 +15,7 @@ type SortKey = "name" | "pid" | "user" | "cpu" | "memory" | "threads";
 const COLS: { key: SortKey; label: string; right?: boolean; w?: string }[] = [
   { key: "name", label: "Name" },
   { key: "pid", label: "PID", right: true, w: "w-20" },
-  { key: "user", label: "User", w: "w-28" },
+  { key: "user", label: "User", w: "w-28 pl-3" },
   { key: "cpu", label: "CPU", right: true, w: "w-20" },
   { key: "memory", label: "Memory", right: true, w: "w-24" },
   { key: "threads", label: "Threads", right: true, w: "w-20" },
@@ -24,7 +24,7 @@ const COLS: { key: SortKey; label: string; right?: boolean; w?: string }[] = [
 export default function Processes() {
   const { env } = useEnvironment();
   const metrics = useMetrics();
-  const { data, error, refresh } = usePoll(api.processes, { interval: "monitor" });
+  const { data, error, refresh } = usePoll(api.processes, { interval: 3000 });
   const [query, setQuery] = useState("");
   const [mine, setMine] = useState(false);
   const [tree, setTree] = useState(false);
@@ -97,7 +97,7 @@ export default function Processes() {
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
-          <label className="flex h-8 w-72 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+          <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 text-fg-3" />
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, command or PID" className="w-full bg-transparent focus-visible:outline-none" />
           </label>

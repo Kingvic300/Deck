@@ -49,7 +49,7 @@ export default function Applications() {
 
 function Filter({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
   return (
-    <label className="flex h-8 w-72 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+    <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
       <Search className="size-3.5 text-fg-3" />
       <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full bg-transparent focus-visible:outline-none" />
     </label>
@@ -79,7 +79,7 @@ function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
       {!data && <Skeleton variant="cards" />}
       <ul className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))" }}>
         {list.map((a) => (
-          <li key={a.id} className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-2.5">
+          <li key={a.id} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
             {a.iconPath && icons[a.iconPath] ? <img src={icons[a.iconPath]} alt="" className="size-9 shrink-0 object-contain" /> : <span className="grid size-9 shrink-0 place-items-center rounded-md bg-raised text-meta font-semibold text-fg-3">{a.name.slice(0, 2)}</span>}
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{a.name}</div>
@@ -191,7 +191,7 @@ function PackagePanel({ p, busy, onClose, onRemove }: { p: Package; busy: boolea
   const { data } = usePoll(() => (p.source === "apt" ? api.pkgDetails(p.name) : Promise.resolve(null)), { interval: null, deps: [p.id] });
   const field = (k: string) => data?.show.split("\n").find((l) => l.startsWith(`${k}: `))?.slice(k.length + 2);
   return (
-    <aside className="w-96 shrink-0 self-start rounded-md border border-line bg-surface p-4">
+    <aside className="w-96 shrink-0 self-start rounded-lg border border-line bg-surface p-4">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-title font-semibold">{p.name}</h2>
@@ -350,7 +350,7 @@ function History() {
   if (!data) return <Skeleton />;
   if (!data.length) return <Empty>No APT history on this system.</Empty>;
   return (
-    <ul className="divide-y divide-line-soft rounded-md border border-line bg-surface">
+    <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
       {data.map((h, i) => (
         <li key={i} className="px-4 py-2.5">
           <div className="flex items-baseline gap-3">

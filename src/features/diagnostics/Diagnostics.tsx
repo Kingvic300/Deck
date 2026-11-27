@@ -77,7 +77,7 @@ export default function Diagnostics() {
       ) : (
         <>
           <p className="mb-3 text-fg-2">{problems ? `${problems} thing${problems > 1 ? "s" : ""} need${problems > 1 ? "" : "s"} attention.` : "Everything checked looks healthy."}</p>
-          <ul className="divide-y divide-line-soft rounded-md border border-line bg-surface">
+          <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
             {data.map((f) => {
               const s = SEV[f.severity];
               const I = s.icon;

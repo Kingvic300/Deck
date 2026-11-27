@@ -295,7 +295,7 @@ function Notes() {
   };
   return (
     <div className="flex view-tall gap-4">
-      <div className="flex w-64 shrink-0 flex-col rounded-md border border-line bg-surface">
+      <div className="flex w-64 shrink-0 flex-col rounded-lg border border-line bg-surface">
         <div className="border-b border-line p-2">
           <Button className="w-full justify-center" onClick={() => api.saveNote(null, "Untitled", "").then((id) => { refresh(); setSel(id); })}>
             <Plus /> New note
@@ -314,7 +314,7 @@ function Notes() {
         </ul>
       </div>
       {note ? (
-        <div className="flex min-w-0 flex-1 flex-col rounded-md border border-line bg-surface">
+        <div className="flex min-w-0 flex-1 flex-col rounded-lg border border-line bg-surface">
           <div className="flex items-center gap-2 border-b border-line px-3">
             <input value={title} onChange={(e) => edit(e.target.value, body)} aria-label="Title" className="h-11 flex-1 bg-transparent text-title font-semibold focus-visible:outline-none" />
             <span className="text-meta text-fg-3">{saved ? `Saved ${fmtDate(note.updated)}` : "Saving…"}</span>
@@ -448,7 +448,7 @@ function Recent() {
   if (!data) return <Skeleton count={8} />;
   if (!data.length) return <Empty>No recently used files are recorded.</Empty>;
   return (
-    <ul className="divide-y divide-line-soft rounded-md border border-line bg-surface">
+    <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
       {data.map(([p, at]) => (
         <li key={p}>
           <button type="button" onClick={() => api.open(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover">

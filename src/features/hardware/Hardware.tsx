@@ -21,17 +21,17 @@ export default function Hardware() {
           <Notice>Some details need tools that are not installed: {hw.missing.join(", ")}. Install with `sudo apt install pciutils util-linux x11-xserver-utils`.</Notice>
         </div>
       )}
-      <div className="gap-3 lg:columns-2">
-        <Panel title="Processor" className="mb-3 inline-block w-full">
+      <div className="gap-5 lg:columns-2">
+        <Panel title="Processor" className="masonry-item">
           <KV rows={hw.cpu} />
         </Panel>
-        <Panel title="System" className="mb-3 inline-block w-full">
+        <Panel title="System" className="masonry-item">
           <KV rows={[...hw.system, ...hw.firmware]} />
         </Panel>
         <Panel
           title="Memory"
           meta={bytes(hw.memoryTotal)}
-          className="mb-3 inline-block w-full"
+          className="masonry-item"
           actions={
             modules == null && (
               <Button className="h-7" onClick={() => api.memoryModules().then(setModules).catch((e) => setModules(errorMessage(e)))} title="Reading module details needs your password (dmidecode)">
@@ -64,11 +64,11 @@ export default function Hardware() {
           {modules == null && <p className="text-fg-3">Module type, speed and maker are only readable as administrator.</p>}
         </Panel>
         {m && m.gpus.length > 0 && (
-          <Panel title="Graphics" className="mb-3 inline-block w-full">
+          <Panel title="Graphics" className="masonry-item">
             <KV rows={m.gpus.flatMap((g): [string, string][] => [[g.card, g.name], ["Driver", g.driver ?? "Unknown"]])} />
           </Panel>
         )}
-        <Panel title="Displays" className="mb-3 inline-block w-full">
+        <Panel title="Displays" className="masonry-item">
           <ul className="space-y-2">
             {hw.displays.filter((d) => d.connected).map((d) => (
               <li key={d.output}>
@@ -83,7 +83,7 @@ export default function Hardware() {
             {hw.displays.filter((d) => !d.connected).length > 0 && <li className="text-meta text-fg-3">Unused outputs: {hw.displays.filter((d) => !d.connected).map((d) => d.output).join(", ")}</li>}
           </ul>
         </Panel>
-        <Panel title="Network adapters" className="mb-3 inline-block w-full">
+        <Panel title="Network adapters" className="masonry-item">
           <table className="w-full text-meta">
             <tbody>
               {hw.network.map((n) => (
@@ -101,7 +101,7 @@ export default function Hardware() {
             </tbody>
           </table>
         </Panel>
-        <Panel title="Sound, input and Bluetooth" className="mb-3 inline-block w-full">
+        <Panel title="Sound, input and Bluetooth" className="masonry-item">
           <KV rows={[["Sound cards", hw.sound.join(", ") || "None"], ["Bluetooth adapters", hw.bluetooth.join(", ") || "None"], ["Input devices", `${hw.input.length}`]]} />
           <ul className="mt-2 text-meta text-fg-3">
             {hw.input.map((i, n) => (
@@ -109,7 +109,7 @@ export default function Hardware() {
             ))}
           </ul>
         </Panel>
-        <Panel title="USB devices" meta={`${hw.usb.length}`} className="mb-3 inline-block w-full">
+        <Panel title="USB devices" meta={`${hw.usb.length}`} className="masonry-item">
           <table className="w-full text-meta">
             <tbody>
               {hw.usb.map((d, i) => (
@@ -123,7 +123,7 @@ export default function Hardware() {
             </tbody>
           </table>
         </Panel>
-        <Panel title="PCI devices" meta={`${hw.pci.length}`} className="mb-3 inline-block w-full">
+        <Panel title="PCI devices" meta={`${hw.pci.length}`} className="masonry-item">
           <table className="w-full text-meta">
             <tbody>
               {hw.pci.map((d) => (

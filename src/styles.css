@@ -4,41 +4,42 @@
    so switching data-theme on <html> re-themes everything without re-rendering. */
 :root,
 [data-theme="dark"] {
-  --bg: #0b0d10;
-  --chrome: #0e1116;
-  --surface: #11161d;
-  --raised: #171e27;
-  --hover: #1d2631;
-  --line-soft: #161c24;
-  --line: #1f2731;
-  --line-strong: #2c3744;
-  --fg: #e6edf3;
-  --fg-2: #9ba7b4;
-  --fg-3: #6a7684;
+  /* Neutral charcoal, no blue cast: colour is kept for meaning (accent, ok, warn, bad). */
+  --bg: #0b0b0c;
+  --chrome: #101011;
+  --surface: #151516;
+  --raised: #1c1c1e;
+  --hover: #232325;
+  --line-soft: #1d1d1f;
+  --line: #27272a;
+  --line-strong: #36363a;
+  --fg: #ededee;
+  --fg-2: #a6a6ab;
+  --fg-3: #7d7d84;
   --accent: #3cc8dc;
   --ok: #4fbf8b;
   --warn: #e2b25b;
   --bad: #ef6f6c;
-  --chart-2: #8d9cff;
+  --chart-2: #a78bfa;
   --on-accent: #04171c;
 }
 
 [data-theme="light"] {
-  --bg: #f4f6f9;
-  --chrome: #eceff3;
+  --bg: #fafafa;
+  --chrome: #f3f3f4;
   --surface: #ffffff;
-  --raised: #f3f5f8;
-  --hover: #e8ecf1;
-  --line-soft: #eceff3;
-  --line: #dfe4ea;
-  --line-strong: #cbd2db;
-  --fg: #121820;
-  --fg-2: #4a5665;
-  --fg-3: #7a8593;
-  --ok: #24935f;
-  --warn: #b07d16;
-  --bad: #c9403d;
-  --chart-2: #5b6cf0;
+  --raised: #f4f4f5;
+  --hover: #ececee;
+  --line-soft: #efeff1;
+  --line: #e4e4e7;
+  --line-strong: #d4d4d8;
+  --fg: #111113;
+  --fg-2: #52525b;
+  --fg-3: #71717a;
+  --ok: #15803d;
+  --warn: #a16207;
+  --bad: #c2410c;
+  --chart-2: #7c3aed;
   --on-accent: #ffffff;
 }
 
@@ -65,15 +66,16 @@
   --text-meta: 12px;
   --text-meta--line-height: 16px;
   --text-body: 13px;
-  --text-body--line-height: 18px;
+  --text-body--line-height: 20px;
   --text-title: 15px;
-  --text-title--line-height: 20px;
-  --text-page: 20px;
-  --text-page--line-height: 26px;
+  --text-title--line-height: 22px;
+  --text-page: 22px;
+  --text-page--line-height: 28px;
   --text-readout: 28px;
   --text-readout--line-height: 32px;
-  --font-sans: "Inter", "Cantarell", "Noto Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", ui-monospace, monospace;
+  /* Bundled, so every machine renders the same: the same pairing as Forma. */
+  --font-sans: "Mona Sans Variable", "Mona Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
 }
 
 html,
@@ -88,7 +90,8 @@ body {
   color: var(--fg);
   font-family: var(--font-sans);
   font-size: 13px;
-  line-height: 18px;
+  line-height: 20px;
+  font-feature-settings: "ss01", "cv11";
   -webkit-font-smoothing: antialiased;
   user-select: none;
   overflow: hidden;
@@ -140,6 +143,14 @@ code {
 /* Media shown in the quick look overlay, below its title bar. */
 @utility view-max {
   max-height: calc(100vh - 6rem);
+}
+
+/* A block inside a multi-column (masonry) layout. Padding, not margin, separates blocks so
+   every column starts at the same height. */
+@utility masonry-item {
+  display: block;
+  break-inside: avoid;
+  padding-bottom: 1.25rem;
 }
 
 /* Full-width block inside a multi-column (masonry) layout. */

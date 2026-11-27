@@ -344,7 +344,7 @@ export function Pane({
             );
           })}
         </nav>
-        <label className="flex h-7 w-40 items-center gap-1.5 rounded-md border border-line bg-surface px-2 focus-within:border-accent">
+        <label className="flex h-7 w-40 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 focus-within:border-accent">
           <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="w-full bg-transparent placeholder:text-fg-3 focus-visible:outline-none" />
           {filter && (
             <button type="button" aria-label="Clear filter" onClick={() => setFilter("")} className="text-fg-3 hover:text-fg">

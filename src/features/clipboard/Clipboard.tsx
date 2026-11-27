@@ -86,7 +86,7 @@ export default function Clipboard() {
               </button>
             ))}
           </div>
-          <label className="flex h-8 w-64 items-center gap-2 rounded-md border border-line bg-surface px-2.5 focus-within:border-accent">
+          <label className="flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
             <Search className="size-3.5 text-fg-3" />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search text" className="w-full bg-transparent focus-visible:outline-none" />
           </label>
@@ -202,7 +202,7 @@ function Viewer({ items, index, onIndex, onClose, onCopy, onPin, onDelete }: { i
           {i.image ? (
             <img src={assetUrl(i.image)} alt="Copied image" onLoad={(e) => setDims(`${e.currentTarget.naturalWidth} × ${e.currentTarget.naturalHeight}`)} className="view-max max-w-full rounded bg-raised object-contain" />
           ) : (
-            <pre className="selectable view-max w-4xl max-w-full overflow-auto rounded-md border border-line bg-surface p-4 font-mono text-body whitespace-pre-wrap text-fg">{blank(i.text) ? <span className="text-fg-3">(only spaces or line breaks)</span> : i.text}</pre>
+            <pre className="selectable view-max w-4xl max-w-full overflow-auto rounded-lg border border-line bg-surface p-4 font-mono text-body whitespace-pre-wrap text-fg">{blank(i.text) ? <span className="text-fg-3">(only spaces or line breaks)</span> : i.text}</pre>
           )}
         </div>
         <button type="button" aria-label="Next item" disabled={index >= items.length - 1} onMouseDown={(e) => e.stopPropagation()} onClick={() => onIndex(index + 1)} className="absolute right-3 grid size-10 place-items-center rounded-full text-white/70 hover:bg-white/10 disabled:opacity-20">

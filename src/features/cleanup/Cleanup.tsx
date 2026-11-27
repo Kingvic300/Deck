@@ -39,7 +39,7 @@ export default function Cleanup() {
           <div className="mb-5">
             <Readout value={bytes(total).split(" ")[0]} unit={`${bytes(total).split(" ")[1]} reclaimable`} label={`across ${cats.length} categories`} />
           </div>
-          <ul className="divide-y divide-line-soft rounded-md border border-line bg-surface">
+          <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
             {cats.map((c) => (
               <li key={c.id} className="flex items-start gap-6 p-4">
                 <div className="min-w-0 flex-1">

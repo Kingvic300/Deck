@@ -27,9 +27,9 @@ function Toolchains() {
   if (!data) return <Skeleton variant="panels" count={6} label="Asking each tool for its version" />;
   const groups = [...new Set(data.map((t) => t.group))];
   return (
-    <div className="gap-3 lg:columns-2">
+    <div className="gap-5 lg:columns-2">
       {groups.map((g) => (
-        <Panel key={g} title={g} meta={`${data.filter((t) => t.group === g && t.version).length} of ${data.filter((t) => t.group === g).length} installed`} className="mb-3 inline-block w-full">
+        <Panel key={g} title={g} meta={`${data.filter((t) => t.group === g && t.version).length} of ${data.filter((t) => t.group === g).length} installed`} className="masonry-item">
           <ul className="space-y-1.5">
             {data
               .filter((t) => t.group === g)
@@ -56,7 +56,7 @@ function PathTab() {
   return (
     <div>
       <p className="mb-3 text-fg-2">Folders searched for programs, in order. The first match wins. This is Deck’s PATH, which comes from your login session.</p>
-      <ol className="divide-y divide-line-soft rounded-md border border-line bg-surface">
+      <ol className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
         {data.path.map((p, i) => (
           <li key={i} className="flex items-center gap-3 px-3 py-2">
             <span className="w-6 text-right font-mono text-meta text-fg-3">{i + 1}</span>
@@ -123,7 +123,7 @@ function EnvTab() {
         <p className="mt-2 text-meta text-fg-3">Stored in systemd’s environment.d, which most desktop sessions read at login. Shell rc files (~/.bashrc, ~/.zshrc) are not changed.</p>
       </Panel>
       <Panel title="Current environment" meta={`${vars.length} variables. Values that look secret are hidden.`}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="mb-2 h-8 w-64 rounded-md border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="mb-2 h-8 w-64 rounded-lg border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
         <table className="w-full">
           <tbody>
             {vars.map(([k, v]) => (

@@ -17,7 +17,7 @@ and more modules on the way. Built with Tauri 2, Rust and React.
 
 <br>
 
-<img src="docs/screenshot.png" alt="Deck's dashboard with live CPU, memory, storage, disk activity and sensor readings" width="900">
+<img src="docs/screenshot.png" alt="Deck's System Monitor showing CPU history, per-thread usage, frequency, load and temperature" width="900">
 
 </div>
 

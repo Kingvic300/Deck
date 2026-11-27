@@ -61,8 +61,8 @@ export default function Network() {
       )}
 
       {tab === "overview" && (
-        <div className="gap-3 lg:columns-2">
-          <Panel title="Addresses" className="mb-3 inline-block w-full">
+        <div className="gap-5 lg:columns-2">
+          <Panel title="Addresses" className="masonry-item">
             <KV
               rows={[
                 ["Gateway", data.gateway ?? "None"],
@@ -82,7 +82,7 @@ export default function Network() {
           {physical.concat(data.interfaces.filter((i) => i.kind.startsWith("VPN"))).filter((v, i, a) => a.indexOf(v) === i).map((i) => {
             const live = m?.network.find((n) => n.name === i.name);
             return (
-              <Panel key={i.name} title={<span className="font-mono">{i.name}</span>} meta={`${i.kind} · ${i.state.toLowerCase()}`} className="mb-3 inline-block w-full">
+              <Panel key={i.name} title={<span className="font-mono">{i.name}</span>} meta={`${i.kind} · ${i.state.toLowerCase()}`} className="masonry-item">
                 <KV
                   rows={[
                     ["Addresses", i.addresses.join(", ") || "None"],
@@ -99,7 +99,7 @@ export default function Network() {
             );
           })}
           {data.connections.length > 0 && (
-            <Panel title="Saved connections" meta="NetworkManager" className="mb-3 inline-block w-full">
+            <Panel title="Saved connections" meta="NetworkManager" className="masonry-item">
               <ul className="divide-y divide-line-soft">
                 {data.connections.map((c) => (
                   <li key={c.name} className="flex items-center gap-3 py-2">
@@ -207,7 +207,7 @@ export function Sockets({ listening }: { listening: boolean }) {
   return (
     <div>
       <div className="mb-3 flex items-center gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by port, process or address" className="h-8 w-72 rounded-md border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by port, process or address" className="h-8 w-72 rounded-lg border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
         <span className="text-fg-3">{list.length} sockets</span>
         {listening && (
           <span className="flex items-center gap-1.5 text-meta text-fg-3">
