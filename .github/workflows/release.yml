@@ -17,6 +17,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Create the release before the 8-minute build, with GitHub's own CLI. tauri-action then
+      # finds it and only uploads the packages. (Since late November 2026 tauri-action@v0's own
+      # "create release" call is refused for this repository's token, while gh's works.)
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $TAG exists"
+          else
+            printf '%s\n' \
+              "Deck, the Linux desktop control center." "" \
+              "Download the file for your system:" \
+              '- `.deb` for Debian, Ubuntu, Kali and Linux Mint' \
+              '- `.AppImage` for any distribution' \
+              '- `.rpm` for Fedora and openSUSE' "" \
+              "Already have Deck? It updates itself: the new version downloads in the background and you'll be asked to restart." > notes.md
+            gh release create "$TAG" -R "$GITHUB_REPOSITORY" --verify-tag --title "Deck $TAG" --notes-file notes.md
+          fi
+
       - name: Linux system libraries
         run: |
           sudo apt-get update
