@@ -3,6 +3,7 @@ import { Monitor } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, Notice, PageHeader, Panel, SettingRow, Skeleton, Toggle } from "../../components/ui";
+import { ScreenPanel } from "./ScreenPanel";
 import { Select } from "../../components/Select";
 import type { DisplayOutput } from "../../types/system";
 
@@ -71,6 +72,7 @@ export default function Display() {
         </Notice>
       )}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
+      <ScreenPanel onError={(text) => setMsg({ tone: "warn", text })} />
       {data.scale != null && (
         <Panel>
           <SettingRow title="Interface scale" description="Doubles everything for high-density screens. Apps pick it up when they restart.">

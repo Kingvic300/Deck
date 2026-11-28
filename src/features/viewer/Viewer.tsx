@@ -9,7 +9,8 @@ import { VideoPlayer } from "./VideoPlayer";
 import { PdfView } from "./PdfView";
 import { ArchiveView, CodeView, DocumentView, FontView, HexView, MarkdownView, SheetView, SlidesView } from "./Readers";
 
-export function Viewer({ path, name, compact, autoPlay }: { path: string; name: string; compact?: boolean; autoPlay?: boolean }) {
+/** `onOpen` lets the video player step to the previous or next file in the folder. */
+export function Viewer({ path, name, compact, autoPlay, onOpen }: { path: string; name: string; compact?: boolean; autoPlay?: boolean; onOpen?: (path: string) => void }) {
   const [v, setV] = useState<Viewable | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -40,7 +41,7 @@ export function Viewer({ path, name, compact, autoPlay }: { path: string; name: 
       return <ImageView path={path} compact={compact} />;
     case "video":
     case "audio":
-      return <VideoPlayer path={path} name={name} audio={v.kind === "audio"} compact={compact} autoPlay={autoPlay} />;
+      return <VideoPlayer path={path} name={name} audio={v.kind === "audio"} compact={compact} autoPlay={autoPlay} onOpen={onOpen} />;
     case "pdf":
       return <PdfView path={path} compact={compact} />;
     case "font":

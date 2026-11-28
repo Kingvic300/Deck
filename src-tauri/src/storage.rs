@@ -7,7 +7,8 @@ use std::fs::{self, File};
 use std::io::{Read, Write};
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
+use std::sync::Mutex;
 use std::time::Instant;
 
 use serde::Serialize;
@@ -275,6 +276,55 @@ fn fs2_free(dir: &Path) -> AppResult<u64> {
 
 static GEN: AtomicU64 = AtomicU64::new(0);
 
+// Live progress of the running scan, polled by the page every few hundred milliseconds.
+static P_PHASE: AtomicU8 = AtomicU8::new(0);
+static P_ITEMS: AtomicU64 = AtomicU64::new(0);
+static P_BYTES: AtomicU64 = AtomicU64::new(0);
+static P_DONE: AtomicU64 = AtomicU64::new(0);
+static P_TOTAL: AtomicU64 = AtomicU64::new(0);
+static P_CURRENT: Mutex<String> = Mutex::new(String::new());
+
+const PHASE_LISTING: u8 = 1;
+const PHASE_COMPARING: u8 = 2;
+
+fn progress_start(phase: u8) {
+    P_PHASE.store(phase, Ordering::Relaxed);
+    for a in [&P_ITEMS, &P_BYTES, &P_DONE, &P_TOTAL] {
+        a.store(0, Ordering::Relaxed);
+    }
+    P_CURRENT.lock().unwrap().clear();
+}
+
+fn progress_at(p: &Path) {
+    let mut c = P_CURRENT.lock().unwrap();
+    c.clear();
+    c.push_str(&p.to_string_lossy());
+}
+
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Progress {
+    /// "listing" while walking folders, "comparing" while hashing duplicate candidates.
+    pub phase: &'static str,
+    /// Files (or, for empty folders, folders) looked at so far.
+    pub items: u64,
+    pub bytes: u64,
+    pub done: u64,
+    pub total: u64,
+    pub current: String,
+}
+
+pub fn progress() -> Progress {
+    Progress {
+        phase: if P_PHASE.load(Ordering::Relaxed) == PHASE_COMPARING { "comparing" } else { "listing" },
+        items: P_ITEMS.load(Ordering::Relaxed),
+        bytes: P_BYTES.load(Ordering::Relaxed),
+        done: P_DONE.load(Ordering::Relaxed),
+        total: P_TOTAL.load(Ordering::Relaxed),
+        current: P_CURRENT.lock().unwrap().clone(),
+    }
+}
+
 pub fn cancel() {
     GEN.fetch_add(1, Ordering::SeqCst);
 }
@@ -293,6 +343,7 @@ fn walk(root: &Path, gen: u64, mut f: impl FnMut(&Path, &fs::Metadata)) -> bool 
             return false;
         }
         let Ok(rd) = fs::read_dir(&dir) else { continue };
+        progress_at(&dir);
         for e in rd.flatten() {
             let Ok(m) = e.metadata() else { continue };
             let p = e.path();
@@ -301,6 +352,8 @@ fn walk(root: &Path, gen: u64, mut f: impl FnMut(&Path, &fs::Metadata)) -> bool 
                     stack.push(p);
                 }
             } else if m.is_file() {
+                P_ITEMS.fetch_add(1, Ordering::Relaxed);
+                P_BYTES.fetch_add(m.len(), Ordering::Relaxed);
                 f(&p, &m);
             }
         }
@@ -330,6 +383,7 @@ pub struct Analysis {
 pub fn analyze(path: &str) -> AppResult<Analysis> {
     let root = checked(path)?;
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    progress_start(PHASE_LISTING);
     let mut children = Vec::new();
     let mut cancelled = false;
     for e in fs::read_dir(&root)?.flatten() {
@@ -371,6 +425,7 @@ fn found(p: &Path, m: &fs::Metadata) -> FoundFile {
 pub fn large_files(root: &str, min_bytes: u64) -> AppResult<(Vec<FoundFile>, bool)> {
     let root = checked(root)?;
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    progress_start(PHASE_LISTING);
     let mut out = Vec::new();
     let done = walk(&root, gen, |p, m| {
         if m.len() >= min_bytes {
@@ -411,6 +466,7 @@ fn hash_file(p: &Path, limit: Option<u64>) -> Option<String> {
 pub fn duplicates(root: &str, min_bytes: u64) -> AppResult<(Vec<DuplicateGroup>, bool)> {
     let root = checked(root)?;
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    progress_start(PHASE_LISTING);
     let mut by_size: HashMap<u64, Vec<FoundFile>> = HashMap::new();
     let done = walk(&root, gen, |p, m| {
         if m.len() >= min_bytes {
@@ -418,12 +474,17 @@ pub fn duplicates(root: &str, min_bytes: u64) -> AppResult<(Vec<DuplicateGroup>,
         }
     });
     let mut groups = Vec::new();
-    for (size, files) in by_size.into_iter().filter(|(_, v)| v.len() > 1) {
+    let candidates: Vec<(u64, Vec<FoundFile>)> = by_size.into_iter().filter(|(_, v)| v.len() > 1).collect();
+    P_TOTAL.store(candidates.iter().map(|(_, v)| v.len() as u64).sum(), Ordering::Relaxed);
+    P_PHASE.store(PHASE_COMPARING, Ordering::Relaxed);
+    for (size, files) in candidates {
         if GEN.load(Ordering::Relaxed) != gen {
             return Ok((groups, true));
         }
         let mut by_head: HashMap<String, Vec<FoundFile>> = HashMap::new();
         for f in files {
+            P_DONE.fetch_add(1, Ordering::Relaxed);
+            progress_at(Path::new(&f.path));
             if let Some(h) = hash_file(Path::new(&f.path), Some(65536)) {
                 by_head.entry(h).or_default().push(f);
             }
@@ -446,6 +507,7 @@ pub fn duplicates(root: &str, min_bytes: u64) -> AppResult<(Vec<DuplicateGroup>,
 pub fn empty_folders(root: &str) -> AppResult<(Vec<String>, bool)> {
     let root = checked(root)?;
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
+    progress_start(PHASE_LISTING);
     let mut out = Vec::new();
     let mut stack: Vec<PathBuf> = vec![root];
     while let Some(dir) = stack.pop() {
@@ -453,6 +515,8 @@ pub fn empty_folders(root: &str) -> AppResult<(Vec<String>, bool)> {
             return Ok((out, true));
         }
         let Ok(rd) = fs::read_dir(&dir) else { continue };
+        P_ITEMS.fetch_add(1, Ordering::Relaxed);
+        progress_at(&dir);
         let mut any = false;
         for e in rd.flatten() {
             any = true;
@@ -561,6 +625,11 @@ pub async fn storage_duplicates(root: String, min_bytes: u64) -> AppResult<Scan<
 #[tauri::command]
 pub async fn storage_empty_folders(root: String) -> AppResult<Scan<Vec<String>>> {
     blocking(move || empty_folders(&root).map(|(items, cancelled)| Scan { items, cancelled })).await
+}
+
+#[tauri::command]
+pub fn storage_progress() -> Progress {
+    progress()
 }
 
 #[tauri::command]

@@ -165,6 +165,15 @@ const TOOLS: &[(&str, &str, &str)] = &[
     ("restic", "Backups (Restic)", "restic"),
     ("timeshift", "System snapshots", "timeshift"),
     ("xdg-open", "Open files with default apps", "xdg-utils"),
+    ("pactl", "Sound devices and volume", "pulseaudio-utils"),
+    ("fwupdmgr", "Firmware updates", "fwupd"),
+    ("lpstat", "Printers (CUPS)", "cups-client"),
+    ("lpadmin", "Adding printers (CUPS)", "cups"),
+    ("timedatectl", "Date, time and time zone", "systemd"),
+    ("localectl", "Language and keyboard", "systemd"),
+    ("gio", "Network shares (SFTP, SMB)", "gvfs-backends"),
+    ("xrandr", "Display settings and night light (X11)", "x11-xserver-utils"),
+    ("findmnt", "Checking /etc/fstab", "util-linux"),
 ];
 
 fn tool(name: &str, purpose: &str, package: Option<&str>) -> Tool {

@@ -1,9 +1,12 @@
 // Deck's video and audio player. The browser engine decodes; the controls are Deck's own:
 // a seek bar with hover time and buffered range, volume, speed, loop, frame stepping when
 // paused, fullscreen, and keyboard shortcuts (Space or K, J and L, arrows, M, F, comma, period).
+// Space works page-wide, not only while the player has focus. Long videos (2 min or more) and
+// long audio (10 min or more) resume where you stopped. In the Viewer page, Previous and Next
+// (or P and N) move through the other videos, or audio files, in the same folder.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize, Minimize, Music2, Pause, Play, Repeat, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
-import { api, errorMessage } from "../../services/api";
+import { Maximize, Minimize, Music2, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { api, errorMessage, MEDIA } from "../../services/api";
 import { cx } from "../../components/ui";
 
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
@@ -19,8 +22,37 @@ export function clock(t: number) {
 // Volume and speed carry over between files in a session.
 let lastVolume = 1;
 let lastMuted = false;
+// Set when Previous/Next opens a file, so it starts playing like the one before it.
+let playNextOnLoad = false;
 
-export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: string; name: string; audio?: boolean; compact?: boolean; autoPlay?: boolean }) {
+// Where each long file was stopped, newest 200 kept, in localStorage.
+const RESUME_KEY = "deck:resume";
+type Resume = Record<string, { t: number; at: number }>;
+const resumeMin = (audio?: boolean) => (audio ? 600 : 120);
+function loadResume(): Resume {
+  try {
+    return JSON.parse(localStorage.getItem(RESUME_KEY) ?? "{}") as Resume;
+  } catch {
+    return {};
+  }
+}
+function saveResume(path: string, t: number, duration: number, audio?: boolean) {
+  if (!Number.isFinite(duration) || duration <= 0) return;
+  const m = loadResume();
+  // Nothing to resume for short files, the first seconds, or a file watched to the end.
+  if (duration < resumeMin(audio) || t < 10 || t > duration - 15) delete m[path];
+  else m[path] = { t, at: Date.now() };
+  const newest = Object.entries(m)
+    .sort((a, b) => b[1].at - a[1].at)
+    .slice(0, 200);
+  try {
+    localStorage.setItem(RESUME_KEY, JSON.stringify(Object.fromEntries(newest)));
+  } catch {
+    /* storage full: resuming is a convenience */
+  }
+}
+
+export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { path: string; name: string; audio?: boolean; compact?: boolean; autoPlay?: boolean; onOpen?: (path: string) => void }) {
   const media = useRef<HTMLVideoElement>(null);
   const shell = useRef<HTMLDivElement>(null);
   const bar = useRef<HTMLDivElement>(null);
@@ -40,6 +72,47 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
   const idleTimer = useRef<number | undefined>(undefined);
   const scrubbing = useRef(false);
   const [src, setSrc] = useState<string | null>(null);
+  const [resumed, setResumed] = useState<number | null>(null);
+  const [siblings, setSiblings] = useState<string[]>([]);
+  // Read on the first render and cleared after mount, so StrictMode's double render sees it too.
+  const startPlaying = useRef(playNextOnLoad).current;
+  useEffect(() => {
+    playNextOnLoad = false;
+  }, []);
+  // Latest position of this file, saved when the file changes or the player closes.
+  const pos = useRef<{ path: string; t: number; d: number; saved: number }>({ path, t: 0, d: 0, saved: 0 });
+  useEffect(() => {
+    pos.current = { path, t: 0, d: 0, saved: 0 };
+    return () => {
+      const p = pos.current;
+      if (p.path === path && p.d) saveResume(p.path, p.t, p.d, audio);
+    };
+  }, [path, audio]);
+
+  // Other files of the same kind in the folder, in name order, for Previous and Next.
+  useEffect(() => {
+    if (!onOpen || compact) return;
+    let alive = true;
+    const re = audio ? MEDIA.audio : MEDIA.video;
+    api
+      .list(path.slice(0, path.lastIndexOf("/")) || "/", false)
+      .then((l) => alive && setSiblings(l.entries.filter((e) => e.kind === "file" && re.test(e.name)).map((e) => e.path).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [path, audio, compact, onOpen]);
+  const at = siblings.indexOf(path);
+  const prevFile = at > 0 ? siblings[at - 1] : null;
+  const nextFile = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null;
+  const go = useCallback(
+    (p: string | null) => {
+      if (!p || !onOpen) return;
+      playNextOnLoad = !media.current?.paused;
+      onOpen(p);
+    },
+    [onOpen],
+  );
 
   // GStreamer can't read asset:// URLs, so media streams from Deck's own local server.
   useEffect(() => {
@@ -60,7 +133,13 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
     setDuration(0);
     setSize(null);
     setPlaying(false);
+    setResumed(null);
   }, [path]);
+  useEffect(() => {
+    if (resumed == null) return;
+    const t = window.setTimeout(() => setResumed(null), 7000);
+    return () => window.clearTimeout(t);
+  }, [resumed]);
 
   useEffect(() => {
     const v = media.current;
@@ -96,7 +175,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
 
   const onKey = (e: React.KeyboardEvent) => {
     const v = media.current;
-    if (!v) return;
+    if (!v || e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key.toLowerCase();
     const handled = true;
     if (k === " " || k === "k") toggle();
@@ -112,12 +191,35 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
     else if (k === "home") seek(0);
     else if (k === "end") seek(v.duration);
     else if (/^[0-9]$/.test(k)) seek((v.duration * Number(k)) / 10);
+    else if (k === "n" && nextFile) go(nextFile);
+    else if (k === "p" && prevFile) go(prevFile);
     else return;
     if (handled) {
       e.preventDefault();
       e.stopPropagation();
     }
   };
+
+  // Focus the player when a file opens, so its keyboard shortcuts work without a click first.
+  useEffect(() => {
+    if (src && !compact) shell.current?.focus({ preventScroll: true });
+  }, [src, compact]);
+
+  // Space plays and pauses even when focus is elsewhere on the page (a toolbar button, or
+  // nothing). Text fields keep their Space; keys inside the player go through onKey instead.
+  useEffect(() => {
+    if (compact) return;
+    const onSpace = (e: KeyboardEvent) => {
+      if (e.key !== " " || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+      const t = e.target as HTMLElement | null;
+      if (shell.current?.contains(t)) return;
+      if (t?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return;
+      e.preventDefault();
+      toggle();
+    };
+    window.addEventListener("keydown", onSpace);
+    return () => window.removeEventListener("keydown", onSpace);
+  }, [compact, toggle]);
 
   const fromPointer = (clientX: number) => {
     const r = bar.current!.getBoundingClientRect();
@@ -157,15 +259,28 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
         ref={media}
         key={path}
         src={src ?? undefined}
-        autoPlay={autoPlay}
+        autoPlay={autoPlay || startPlaying}
         loop={loop}
         preload="metadata"
         playsInline
         onClick={audio ? undefined : toggle}
         onDoubleClick={audio ? undefined : fullscreen}
         onPlay={() => setPlaying(true)}
-        onPause={() => setPlaying(false)}
-        onTimeUpdate={(e) => !scrubbing.current && setTime(e.currentTarget.currentTime)}
+        onPause={(e) => {
+          setPlaying(false);
+          saveResume(path, e.currentTarget.currentTime, e.currentTarget.duration, audio);
+        }}
+        onTimeUpdate={(e) => {
+          const v = e.currentTarget;
+          if (!scrubbing.current) setTime(v.currentTime);
+          const p = pos.current;
+          p.t = v.currentTime;
+          p.d = v.duration;
+          if (Date.now() - p.saved > 5000) {
+            p.saved = Date.now();
+            saveResume(path, v.currentTime, v.duration, audio);
+          }
+        }}
         onDurationChange={(e) => setDuration(e.currentTarget.duration)}
         onLoadedMetadata={(e) => {
           const v = e.currentTarget;
@@ -174,6 +289,12 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
           v.volume = volume;
           v.muted = muted;
           v.playbackRate = speed;
+          const r = loadResume()[path];
+          if (r && v.duration >= resumeMin(audio) && r.t < v.duration - 15) {
+            v.currentTime = r.t;
+            setTime(r.t);
+            setResumed(r.t);
+          }
         }}
         onProgress={(e) => {
           const b = e.currentTarget.buffered;
@@ -183,6 +304,21 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
         className={cx(audio ? "hidden" : "min-h-0 w-full flex-1 object-contain", compact && !audio && "max-h-64")}
       />
       {error && <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 text-center text-fg-2">{error}</p>}
+      {resumed != null && !error && (
+        <div className={cx("absolute top-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-full px-3.5 py-1.5 text-meta shadow-lg", audio ? "border border-line bg-raised text-fg-2" : "bg-black/70 text-white backdrop-blur-sm")} role="status">
+          <span className="num">Resumed at {clock(resumed)}</span>
+          <button
+            type="button"
+            onClick={() => {
+              seek(0);
+              setResumed(null);
+            }}
+            className="font-medium text-accent hover:underline"
+          >
+            Start over
+          </button>
+        </div>
+      )}
       {!playing && !error && !audio && duration > 0 && (
         <button type="button" onClick={toggle} aria-label="Play" className="absolute top-1/2 left-1/2 grid size-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm hover:bg-black/70">
           <Play className="size-7 translate-x-0.5 fill-current" />
@@ -233,6 +369,16 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
           <Btn label={playing ? "Pause (K)" : "Play (K)"} onClick={toggle} dark={!audio}>
             {playing ? <Pause className="fill-current" /> : <Play className="fill-current" />}
           </Btn>
+          {onOpen && siblings.length > 1 && (
+            <Btn label={prevFile ? `Previous: ${prevFile.split("/").pop()} (P)` : "No previous file"} onClick={() => go(prevFile)} dark={!audio} disabled={!prevFile}>
+              <StepBack />
+            </Btn>
+          )}
+          {onOpen && siblings.length > 1 && (
+            <Btn label={nextFile ? `Next: ${nextFile.split("/").pop()} (N)` : "No next file"} onClick={() => go(nextFile)} dark={!audio} disabled={!nextFile}>
+              <StepForward />
+            </Btn>
+          )}
           <Btn label="Back 10 seconds (J)" onClick={() => seek(time - 10)} dark={!audio}>
             <SkipBack />
           </Btn>
@@ -280,9 +426,9 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay }: { path: st
   );
 }
 
-function Btn({ label, onClick, children, dark, active }: { label: string; onClick: () => void; children: React.ReactNode; dark?: boolean; active?: boolean }) {
+function Btn({ label, onClick, children, dark, active, disabled }: { label: string; onClick: () => void; children: React.ReactNode; dark?: boolean; active?: boolean; disabled?: boolean }) {
   return (
-    <button type="button" title={label} aria-label={label} aria-pressed={active} onClick={onClick} className={cx("grid size-8 place-items-center rounded-md [&>svg]:size-4", dark ? "hover:bg-white/15" : "text-fg-2 hover:bg-hover hover:text-fg", active && "text-accent")}>
+    <button type="button" title={label} aria-label={label} aria-pressed={active} disabled={disabled} onClick={onClick} className={cx("grid size-8 place-items-center rounded-md disabled:opacity-30 [&>svg]:size-4", dark ? "hover:bg-white/15" : "text-fg-2 hover:bg-hover hover:text-fg", active && "text-accent")}>
       {children}
     </button>
   );

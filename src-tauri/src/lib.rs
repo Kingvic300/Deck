@@ -3,28 +3,41 @@ mod backup;
 mod cleanup;
 mod commands;
 mod database;
+mod datetime;
 mod developer;
 mod downloads;
 mod environment;
 mod error;
 mod exec;
 mod filesystem;
+mod firmware;
+mod fstab;
 mod hardware;
+mod hosts;
 mod logs;
 mod media_server;
 mod monitoring;
 mod network;
+mod netuse;
 mod packages;
 mod personalization;
 mod power;
+mod printers;
 mod processes;
+mod screen;
 mod security;
 mod services;
+mod setup;
+mod shares;
 mod sockets;
+mod sound;
 mod storage;
 mod sysfs;
 mod terminal;
+mod tray;
+mod users;
 mod utilities;
+mod watch;
 
 use tauri::Manager;
 
@@ -64,6 +77,10 @@ pub fn run() {
 
             let monitor = Monitor::new(interval, background);
             monitor.spawn(app.handle().clone());
+            watch::spawn(app.handle().clone());
+            if let Err(e) = tray::setup(app.handle()) {
+                log::warn!("tray icon unavailable: {e}");
+            }
             app.manage(monitor);
             app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
             app.manage(std::sync::Arc::new(terminal::Terminals::default()));
@@ -147,6 +164,7 @@ pub fn run() {
             storage::storage_duplicates,
             storage::storage_empty_folders,
             storage::storage_cancel,
+            storage::storage_progress,
             storage::storage_remove_empty,
             cleanup::cleanup_scan,
             cleanup::cleanup_clean,
@@ -184,6 +202,57 @@ pub fn run() {
             network::net_overview,
             network::net_connection,
             network::net_wifi,
+            network::net_wifi_connect,
+            network::net_wifi_saved,
+            network::net_wifi_profile,
+            network::net_wifi_forget,
+            network::net_wifi_share,
+            network::net_hotspot,
+            sound::sound_status,
+            firmware::fw_status,
+            firmware::fw_refresh,
+            firmware::fw_update,
+            datetime::dt_status,
+            datetime::dt_set,
+            datetime::dt_language,
+            datetime::dt_layouts,
+            users::users_list,
+            users::users_password,
+            users::users_admin,
+            users::users_add,
+            users::users_autologin,
+            printers::print_status,
+            printers::print_start,
+            printers::print_discover,
+            printers::print_add,
+            printers::print_action,
+            screen::screen_brightness,
+            screen::screen_set_brightness,
+            screen::night_status,
+            screen::night_sync,
+            screen::night_preview,
+            shares::shares_list,
+            shares::shares_connect,
+            shares::shares_disconnect,
+            shares::image_mount,
+            shares::image_eject,
+            shares::fs_batch_rename,
+            netuse::net_data_use,
+            netuse::net_data_use_reset,
+            network::net_router_battery,
+            hosts::hosts_status,
+            hosts::hosts_set,
+            hosts::dns_set,
+            fstab::fstab_status,
+            fstab::fstab_add,
+            fstab::fstab_remove,
+            setup::settings_export,
+            setup::settings_import,
+            tray::quick_open,
+            tray::quick_open_deck,
+            sound::sound_use,
+            sound::sound_set,
+            sound::sound_move_app,
             network::net_ping,
             network::net_traceroute,
             network::net_dns,

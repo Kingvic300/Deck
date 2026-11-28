@@ -131,6 +131,51 @@ code {
   }
 }
 
+/* Volume sliders: accent fill up to the thumb. --fill is set inline. */
+.sound-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, var(--accent) var(--fill, 0%), var(--line) var(--fill, 0%));
+  cursor: pointer;
+}
+.sound-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: var(--fg);
+  border: 2px solid var(--accent);
+}
+.sound-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+
+/* Scan progress: a segment sliding along the bar while the total is unknown, and the current
+   path fading in as it changes. Static when the user prefers reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .scan-indeterminate {
+    animation: scan-slide 1.3s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+  .scan-path {
+    animation: scan-path-in 0.25s ease-out;
+  }
+}
+@keyframes scan-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+@keyframes scan-path-in {
+  from {
+    opacity: 0.35;
+  }
+}
+
 /* Side panels that stay visible while the list beside them scrolls. */
 @utility panel-tall {
   max-height: calc(100vh - 9rem);

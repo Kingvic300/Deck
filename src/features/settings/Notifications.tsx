@@ -21,6 +21,9 @@ export default function Notifications() {
         <SettingRow title="Show desktop notifications" description="Alerts also appear as pop-ups from your desktop (notify-send). They are always kept in the list below.">
           <Toggle label="Desktop notifications" checked={settings.desktopNotifications} onChange={(v) => set("desktopNotifications", v)} />
         </SettingRow>
+        <SettingRow title="Device alerts" description="Wi-Fi connecting or dropping, Bluetooth devices connecting or disconnecting, a Bluetooth battery at 20% or below, and sound switching to a headset.">
+          <Toggle label="Device alerts" checked={settings.deviceAlerts} onChange={(v) => set("deviceAlerts", v)} />
+        </SettingRow>
         <SettingRow title="Alert rules" description="Low disk space, temperature, failed services and others are rules in Automation, where you can change thresholds or turn them off.">
           <Button onClick={() => navigate("automation")}>Open Automation</Button>
         </SettingRow>

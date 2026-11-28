@@ -5,7 +5,7 @@ import {
   Activity, AppWindow, Archive, BadgeInfo, Bell, Bluetooth, Boxes, Brush, Clipboard, Code2, Command, Container, Cpu,
   FileSearch, FolderOpen, Gauge, GitBranch, HardDrive, LayoutDashboard, ListTree, Monitor, Network, Palette, Plug,
   Power, RefreshCw, Rocket, ScrollText, Settings2, Shield, ShieldCheck, SquareTerminal, Stethoscope, Timer, Trash2,
-  Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, ScanSearch, type LucideIcon,
+  Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, ScanSearch, Volume2, CircuitBoard, Clock, Users, Printer, ListChecks, type LucideIcon,
 } from "lucide-react";
 
 /** Matches docs/FEATURES.md. A module is "verified" only after testing on real hardware. */
@@ -57,10 +57,15 @@ export const MODULES: Module[] = [
   { id: "services", label: "Services", section: "System", icon: Boxes, status: "implemented", phase: 5, page: page(() => import("./services/Services")), keywords: ["systemd", "systemctl", "daemon", "timer", "boot"], summary: "systemd units, timers, dependencies, logs and boot analysis.", needs: ["systemctl", "journalctl"] },
   { id: "startup", label: "Startup Manager", section: "System", icon: Rocket, status: "implemented", phase: 5, page: page(() => import("./startup/Startup")), keywords: ["autostart", "login", "cron"], summary: "Autostart entries, startup services, cron jobs and slow-boot analysis." },
   { id: "updates", label: "Updates", section: "System", icon: RefreshCw, status: "implemented", phase: 5, page: page(() => import("./updates/Updates")), keywords: ["upgrade", "security", "apt"], summary: "Pending APT, Flatpak and Snap updates, with security updates marked.", needs: ["apt", "pkexec"] },
+  { id: "firmware", label: "Firmware", section: "System", icon: CircuitBoard, status: "implemented", phase: 5, page: page(() => import("./updates/Firmware")), keywords: ["bios", "uefi", "fwupd", "ssd", "thunderbolt", "dock"], summary: "BIOS, SSD, dock and Thunderbolt firmware updates from the Linux Vendor Firmware Service.", needs: ["fwupdmgr"] },
+  { id: "datetime", label: "Date and Language", section: "System", icon: Clock, status: "implemented", phase: 5, page: page(() => import("./datetime/DateTime")), keywords: ["time zone", "timezone", "clock", "ntp", "locale", "keyboard", "layout", "language"], summary: "Time zone, automatic time, system language and keyboard layouts.", needs: ["timedatectl", "localectl"] },
+  { id: "users", label: "Users", section: "System", icon: Users, status: "implemented", phase: 5, page: page(() => import("./users/Users")), keywords: ["account", "password", "sudo", "admin", "groups", "autologin"], summary: "People who can log in, administrator rights, passwords and automatic login.", needs: ["pkexec"] },
+  { id: "printers", label: "Printers", section: "System", icon: Printer, status: "implemented", phase: 5, page: page(() => import("./printers/Printers")), keywords: ["cups", "print", "queue", "scanner"], summary: "Add printers, set the default, see the queue and print a test page.", needs: ["lpstat", "lpadmin"] },
+  { id: "sound", label: "Sound", section: "System", icon: Volume2, status: "implemented", phase: 6, page: page(() => import("./sound/Sound")), keywords: ["audio", "volume", "speaker", "headphones", "microphone", "mic", "mute"], summary: "Output and input devices, volume for each app, and switching to a headset when it connects.", needs: ["pactl"] },
   { id: "power", label: "Power Manager", section: "System", icon: Power, status: "implemented", phase: 5, page: page(() => import("./power/Power")), keywords: ["battery", "suspend", "hibernate", "profile"], summary: "Battery health, power profiles, charging rate and thermal warnings.", needs: ["powerprofilesctl"] },
 
   // Network
-  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "implemented", phase: 6, page: page(() => import("./network/Network")), keywords: ["wifi", "ip", "dns", "ports", "vpn", "ethernet"], summary: "Interfaces, addresses, DNS, gateway, connections and listening ports.", needs: ["nmcli", "ip", "ss"] },
+  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "implemented", phase: 6, page: page(() => import("./network/Network")), keywords: ["wifi", "bluetooth", "ip", "dns", "ports", "vpn", "ethernet"], summary: "Join Wi-Fi networks, pair Bluetooth devices, and see interfaces, DNS, connections and ports.", needs: ["nmcli", "ip", "ss"] },
   { id: "net-diagnostics", label: "Diagnostics", section: "Network", icon: Stethoscope, status: "implemented", phase: 6, page: page(() => import("./network/Diagnostics")), keywords: ["ping", "traceroute", "dns", "speed test"], summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
   { id: "bluetooth", label: "Bluetooth", section: "Network", icon: Bluetooth, status: "implemented", phase: 6, page: page(() => import("./network/BluetoothPage")), keywords: ["headphones", "pair"], summary: "Adapters and paired devices.", needs: ["bluetoothctl"] },
 
@@ -94,7 +99,8 @@ export const MODULES: Module[] = [
   { id: "automation", label: "Automation", section: "Utilities", icon: Workflow, status: "implemented", phase: 8, page: page(() => import("./automation/Automation")), keywords: ["rule", "trigger", "schedule", "alert"], summary: "Trigger, condition and action rules with history and one-click disable." },
 
   // Settings
-  { id: "settings-general", label: "General", section: "Settings", icon: Settings2, status: "implemented", phase: 1, summary: "Updates and startup behavior.", page: page(() => import("./settings/General")) },
+  { id: "settings-general", label: "General", section: "Settings", icon: Settings2, status: "implemented", phase: 1, summary: "Updates, startup behavior, and moving your settings to another computer.", keywords: ["export", "import", "backup settings"], page: page(() => import("./settings/General")) },
+  { id: "setup", label: "Setup Checklist", section: "Settings", icon: ListChecks, status: "implemented", phase: 9, summary: "System tools Deck’s modules use that are not installed, with one-click install.", keywords: ["missing", "install", "dependencies", "tools"], page: page(() => import("./settings/Setup")) },
   { id: "settings-appearance", label: "Appearance", section: "Settings", icon: Brush, status: "implemented", phase: 1, summary: "Theme and accent color.", keywords: ["theme", "dark", "light", "accent"], page: page(() => import("./settings/Appearance")) },
   { id: "settings-performance", label: "Performance", section: "Settings", icon: Gauge, status: "implemented", phase: 1, summary: "Monitoring interval and background monitoring.", keywords: ["refresh", "interval"], page: page(() => import("./settings/Performance")) },
   { id: "settings-notifications", label: "Notifications", section: "Settings", icon: Bell, status: "implemented", phase: 8, page: page(() => import("./settings/Notifications")), keywords: ["alerts"], summary: "Resource alerts and update notifications." },
@@ -133,9 +139,15 @@ export const PERMISSIONS: Record<string, string[]> = {
   startup: ["Edits ~/.config/autostart"],
   updates: ["Refreshes package lists and installs updates (password)"],
   power: ["Changes power profile and screen timeouts", "Suspends or hibernates"],
-  network: ["Reads network configuration", "Switches saved connections", "Looks up your public IP (network request, on request)"],
+  network: ["Reads network configuration", "Joins, forgets and shares Wi-Fi networks (reads a saved password only when you press Share)", "Starts a Wi-Fi hotspot", "Looks up your public IP (network request, on request)"],
   "net-diagnostics": ["Runs ping, traceroute and DNS lookups", "Speed test against speed.cloudflare.com (on request)"],
   bluetooth: ["Pairs, connects and removes Bluetooth devices"],
+  sound: ["Changes sound devices and volumes", "Moves apps between outputs"],
+  firmware: ["Downloads firmware update lists from fwupd.org (on request)", "Installs firmware updates (fwupd asks for your password)"],
+  datetime: ["Changes time zone, time and automatic time (password)", "Changes system language and keyboard layouts (password)"],
+  users: ["Changes passwords and administrator rights (password)", "Adds users (password)", "Sets automatic login (password)"],
+  printers: ["Starts the printing service (password)", "Adds, removes and configures printers", "Cancels print jobs"],
+  setup: ["Installs missing system packages you choose (password)"],
   security: ["Reads configuration, logs and file permissions"],
   firewall: ["Reads and changes UFW rules (password)"],
   privacy: ["Clears history files you choose"],

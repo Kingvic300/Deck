@@ -64,7 +64,8 @@ export function MediaView({ path, name, className, autoPlay }: { path: string; n
 }
 
 /** Full-window preview with Deck's viewer. Arrow keys move through the files in the folder
- *  (except inside a player or zoomed image), Esc or Space closes. */
+ *  (except inside a player or zoomed image), Esc closes, and so does Space unless a video or
+ *  audio file is open (there Space plays and pauses). */
 export function QuickLook({ entries, start, onClose }: { entries: FileEntry[]; start: number; onClose: () => void }) {
   const files = entries.filter((e) => e.kind === "file");
   const [i, setI] = useState(Math.max(0, files.findIndex((f) => f.path === entries[start]?.path)));
@@ -73,7 +74,9 @@ export function QuickLook({ entries, start, onClose }: { entries: FileEntry[]; s
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const inPlayer = (e.target as HTMLElement).closest?.("[data-player], input, textarea");
-      if (e.key === "Escape" || (e.key === " " && !inPlayer)) {
+      // With a video or audio file open, Space plays and pauses instead of closing.
+      const hasPlayer = !!document.querySelector("[data-player]");
+      if (e.key === "Escape" || (e.key === " " && !inPlayer && !hasPlayer)) {
         e.preventDefault();
         onClose();
       } else if (inPlayer) return;

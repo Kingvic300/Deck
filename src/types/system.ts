@@ -366,6 +366,144 @@ export interface Scan<T> {
   items: T;
   cancelled: boolean;
 }
+export interface SoundDevice {
+  index: number;
+  name: string;
+  description: string;
+  volume: number;
+  mute: boolean;
+  isDefault: boolean;
+  bus: string | null;
+  icon: string | null;
+  activePort: string | null;
+  ports: { name: string; description: string; available: boolean }[];
+}
+export interface SoundApp {
+  index: number;
+  app: string;
+  media: string | null;
+  binary: string | null;
+  icon: string | null;
+  volume: number;
+  mute: boolean;
+  sink: number;
+  corked: boolean;
+}
+export interface Sound {
+  available: boolean;
+  server: string | null;
+  outputs: SoundDevice[];
+  inputs: SoundDevice[];
+  apps: SoundApp[];
+}
+export interface WifiSaved {
+  networks: { uuid: string; name: string; ssid: string; autoconnect: boolean; priority: number; active: boolean }[];
+  hotspot: { ssid: string; active: boolean } | null;
+  device: string | null;
+}
+export interface WifiShare {
+  ssid: string;
+  password: string | null;
+  svg: string;
+}
+export interface Firmware {
+  available: boolean;
+  note: string | null;
+  devices: {
+    id: string;
+    name: string;
+    vendor: string | null;
+    version: string | null;
+    summary: string | null;
+    updatable: boolean;
+    internal: boolean;
+    update: { version: string; summary: string | null; notes: string | null; size: number | null; urgency: string | null; needsReboot: boolean } | null;
+  }[];
+}
+export interface DateTimeInfo {
+  timezone: string;
+  ntp: boolean;
+  canNtp: boolean;
+  synchronized: boolean;
+  localRtc: boolean;
+  timezones: string[];
+  language: string | null;
+  locales: string[];
+  supported: string[];
+  layouts: string[];
+  switchKey: string | null;
+  allLayouts: { code: string; name: string }[];
+  x11: boolean;
+}
+export interface UsersInfo {
+  users: { name: string; uid: number; fullName: string | null; home: string; shell: string; admin: boolean; current: boolean; autologin: boolean; groups: string[] }[];
+  adminGroup: string;
+  displayManager: string | null;
+  autologinSupported: boolean;
+  autologinLocked: boolean;
+}
+export interface Printing {
+  installed: boolean;
+  running: boolean;
+  printers: { name: string; state: "idle" | "printing" | "disabled"; detail: string | null; uri: string | null; isDefault: boolean; accepting: boolean }[];
+  jobs: { id: string; printer: string; user: string; size: number; submitted: string }[];
+}
+export interface FoundPrinter {
+  uri: string;
+  name: string;
+  kind: "network" | "usb";
+}
+export interface NightLight {
+  method: "gnome" | "xrandr" | null;
+  applied: number;
+  active: boolean;
+}
+export interface Share {
+  path: string;
+  label: string;
+  kind: string;
+  uri: string | null;
+}
+export interface DiskImage {
+  device: string;
+  file: string;
+  mount: string | null;
+}
+export interface DataUse {
+  apps: { app: string; pids: number[]; connections: number; downBps: number; upBps: number; downTotal: number; upTotal: number }[];
+  sinceSecs: number;
+}
+export interface HostEntry {
+  ip: string;
+  name: string;
+}
+export interface HostsDns {
+  entries: HostEntry[];
+  system: HostEntry[];
+  dns: { uuid: string; connection: string; device: string | null; servers: string[]; active: string[] }[];
+}
+export interface StartupDisks {
+  entries: { line: number; source: string; device: string | null; label: string | null; mountpoint: string; fstype: string; options: string; mounted: boolean; protected: boolean; byDeck: boolean }[];
+  candidates: { device: string; uuid: string; fstype: string; label: string | null; size: string; mountpoint: string | null }[];
+  backup: string | null;
+}
+export interface ImportSummary {
+  settings: number;
+  skippedSettings: string[];
+  automations: number;
+  disabledAutomations: number;
+  notes: number;
+  cdHistory: boolean;
+  browser: unknown;
+}
+export interface ScanProgress {
+  phase: "listing" | "comparing";
+  items: number;
+  bytes: number;
+  done: number;
+  total: number;
+  current: string;
+}
 
 export interface CleanupCategory {
   id: string;

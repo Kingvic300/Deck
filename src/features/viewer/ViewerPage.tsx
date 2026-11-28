@@ -108,7 +108,7 @@ export default function ViewerPage() {
               </div>
             </header>
             <div className="min-h-0 flex-1">
-              <Viewer key={current} path={current} name={baseName(current)} />
+              <Viewer key={current} path={current} name={baseName(current)} onOpen={openInViewer} />
             </div>
           </>
         ) : (

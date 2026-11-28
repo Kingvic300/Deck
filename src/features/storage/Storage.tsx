@@ -6,10 +6,11 @@ import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes, fmtDate, rate, ratio } from "../../utils/format";
-import type { Benchmark, BlockDevice, DuplicateGroup, FoundFile, Place, Smart } from "../../types/system";
+import type { Benchmark, BlockDevice, DuplicateGroup, FoundFile, Place, ScanProgress as Progress, Smart } from "../../types/system";
 import { Treemap } from "./Treemap";
+import StartupDisks from "./StartupDisks";
 
-type Tab = "drives" | "sizes" | "large" | "duplicates" | "empty" | "benchmark";
+type Tab = "drives" | "startup" | "sizes" | "large" | "duplicates" | "empty" | "benchmark";
 
 export default function Storage() {
   const [tab, setTab] = useState<Tab>("drives");
@@ -32,6 +33,7 @@ export default function Storage() {
         }}
         tabs={[
           { id: "drives", label: "Drives" },
+          { id: "startup", label: "Startup disks" },
           { id: "sizes", label: "Folder sizes" },
           { id: "large", label: "Large files" },
           { id: "duplicates", label: "Duplicates" },
@@ -40,6 +42,7 @@ export default function Storage() {
         ]}
       />
       {tab === "drives" && <Drives />}
+      {tab === "startup" && <StartupDisks />}
       {tab === "sizes" && <Treemap initial={home} places={places} />}
       {tab === "large" && <LargeFiles places={places} />}
       {tab === "duplicates" && <Duplicates places={places} />}
@@ -292,19 +295,112 @@ function useScan<T>(run: () => Promise<{ items: T; cancelled: boolean }>) {
   return { state, setState, busy, error, start };
 }
 
-function ScanBar({ places, root, setRoot, busy, onStart, children }: { places: Place[]; root: string; setRoot: (r: string) => void; busy: boolean; onStart: () => void; children?: React.ReactNode }) {
+function ScanBar({ places, root, setRoot, busy, onStart, noun = "files", children }: { places: Place[]; root: string; setRoot: (r: string) => void; busy: boolean; onStart: () => void; noun?: "files" | "folders"; children?: React.ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-2">
-      <RootPicker places={places} value={root} onChange={setRoot} />
-      {children}
-      {busy ? (
-        <Button onClick={() => api.storageCancel()}>Stop</Button>
-      ) : (
-        <Button variant="primary" onClick={onStart}>
-          Scan
-        </Button>
-      )}
-      {busy && <span className="text-fg-3">Scanning… large folders can take a minute.</span>}
+    <>
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        <RootPicker places={places} value={root} onChange={setRoot} />
+        {children}
+        {busy ? (
+          <Button onClick={() => api.storageCancel()}>Stop</Button>
+        ) : (
+          <Button variant="primary" onClick={onStart}>
+            Scan
+          </Button>
+        )}
+      </div>
+      {busy && <ScanProgress noun={noun} label={places.find((p) => p.path === root)?.label ?? root} />}
+    </>
+  );
+}
+
+const elapsedClock = (ms: number) => {
+  const s = Math.floor(ms / 1000);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+};
+
+/** The last few folders of a path, so the moving part stays visible. */
+const pathTail = (p: string) => {
+  const parts = p.split("/").filter(Boolean);
+  return parts.length > 4 ? `…/${parts.slice(-4).join("/")}` : p;
+};
+
+/** Live view of a running scan: what has been looked at so far, where it is now, and for how long. */
+function ScanProgress({ noun, label }: { noun: "files" | "folders"; label: string }) {
+  const [p, setP] = useState<Progress | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => {
+    const t0 = Date.now();
+    let alive = true;
+    const tick = () => {
+      setElapsed(Date.now() - t0);
+      api
+        .storageProgress()
+        .then((x) => alive && setP(x))
+        .catch(() => {});
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => {
+      alive = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  const comparing = p?.phase === "comparing";
+  const pct = comparing && p.total ? Math.min(100, (p.done / p.total) * 100) : 0;
+  return (
+    <div className="mb-4">
+      <div className="rounded-lg border border-line bg-surface p-4">
+        <div className="flex items-center gap-2.5">
+          <span className="relative flex size-2.5 shrink-0" aria-hidden>
+            <span className="absolute inline-flex size-full rounded-full bg-accent opacity-60 motion-safe:animate-ping" />
+            <span className="relative inline-flex size-2.5 rounded-full bg-accent" />
+          </span>
+          <span role="status" className="font-medium">
+            {comparing ? "Comparing contents of same-size files" : `Scanning ${label}`}
+          </span>
+          <span className="num ml-auto font-mono text-meta text-fg-3" title="Time elapsed">
+            {elapsedClock(elapsed)}
+          </span>
+        </div>
+
+        <div className="mt-3 h-1 overflow-hidden rounded-full bg-line">
+          {comparing ? <div className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${pct}%` }} /> : <div className="scan-indeterminate h-full w-1/4 rounded-full bg-accent" />}
+        </div>
+
+        <div className="num mt-4 flex flex-wrap gap-x-10 gap-y-3">
+          <div>
+            <div className="text-title font-semibold">{(p?.items ?? 0).toLocaleString()}</div>
+            <div className="text-meta text-fg-3">{noun} checked</div>
+          </div>
+          {noun === "files" && (
+            <div>
+              <div className="text-title font-semibold">{bytes(p?.bytes ?? 0)}</div>
+              <div className="text-meta text-fg-3">in those files</div>
+            </div>
+          )}
+          {comparing && (
+            <div>
+              <div className="text-title font-semibold">
+                {p.done.toLocaleString()} <span className="font-normal text-fg-3">of {p.total.toLocaleString()}</span>
+              </div>
+              <div className="text-meta text-fg-3">candidates compared</div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-3 flex items-center gap-2 text-meta text-fg-3">
+          <FolderOpen className="size-3.5 shrink-0" />
+          <span key={p?.current} className="scan-path truncate font-mono" title={p?.current}>
+            {p?.current ? pathTail(p.current) : "Starting…"}
+          </span>
+        </div>
+      </div>
+      <p className="mt-2 text-meta text-fg-3">Large folders can take a minute. Stop keeps everything found so far.</p>
+      <div className="mt-4 opacity-60">
+        <Skeleton variant="rows" count={4} />
+      </div>
     </div>
   );
 }
@@ -365,7 +461,7 @@ function LargeFiles({ places }: { places: Place[] }) {
       </ScanBar>
       {scan.error && <Notice tone="warn">{scan.error}</Notice>}
       {trash.error && <Notice tone="warn">{trash.error}</Notice>}
-      {scan.state && (
+      {scan.state && !scan.busy && (
         <>
           <p className="num mb-2 text-fg-3">
             {scan.state.items.length} files, {bytes(scan.state.items.reduce((s, f) => s + f.size, 0))} in total{scan.state.cancelled && " (stopped early)"}. Largest 300 shown.
@@ -398,7 +494,7 @@ function Duplicates({ places }: { places: Place[] }) {
       </ScanBar>
       {scan.error && <Notice tone="warn">{scan.error}</Notice>}
       {trash.error && <Notice tone="warn">{trash.error}</Notice>}
-      {scan.state && (
+      {scan.state && !scan.busy && (
         <>
           <p className="num mb-3 text-fg-3">
             {scan.state.items.length} groups of identical files. Removing all but one copy would free {bytes(scan.state.items.reduce((s, g) => s + wasted(g), 0))}
@@ -432,14 +528,14 @@ function EmptyFolders({ places }: { places: Place[] }) {
   const scan = useScan(() => api.emptyFolders(root));
   return (
     <div>
-      <ScanBar places={places} root={root} setRoot={setRoot} busy={scan.busy} onStart={() => { setSel(new Set()); scan.start(); }}>
+      <ScanBar places={places} root={root} setRoot={setRoot} busy={scan.busy} noun="folders" onStart={() => { setSel(new Set()); scan.start(); }}>
         <Button disabled={!sel.size} onClick={() => setConfirm(true)}>
           Remove {sel.size || ""} selected
         </Button>
       </ScanBar>
       {msg && <Notice>{msg}</Notice>}
       {scan.error && <Notice tone="warn">{scan.error}</Notice>}
-      {scan.state && (
+      {scan.state && !scan.busy && (
         <>
           <p className="mb-2 text-fg-3">
             {scan.state.items.length} empty folders. Some programs create empty folders on purpose (for example under ~/.config); review before removing.

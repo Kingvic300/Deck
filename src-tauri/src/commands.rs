@@ -31,8 +31,19 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("filesView", |v| matches!(v.as_str(), Some("list" | "grid"))),
     ("downloadAction", |v| matches!(v.as_str(), Some("open" | "notify" | "off"))),
     ("runInBackground", Value::is_boolean),
+    ("audioAutoSwitch", Value::is_boolean),
+    ("deviceAlerts", Value::is_boolean),
+    ("nightLight", |v| matches!(v.as_str(), Some("off" | "on" | "schedule"))),
+    ("nightLightTemp", |v| v.as_u64().is_some_and(|n| (2500..=6000).contains(&n))),
+    ("nightLightFrom", |v| v.as_str().is_some_and(is_hhmm)),
+    ("nightLightTo", |v| v.as_str().is_some_and(is_hhmm)),
+    ("setupChecklistDismissed", Value::is_boolean),
     ("dashboardWidgets", |v| v.as_array().is_some_and(|a| a.len() <= 64 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
 ];
+
+fn is_hhmm(s: &str) -> bool {
+    s.len() == 5 && s.as_bytes()[2] == b':' && s[..2].parse::<u32>().is_ok_and(|h| h < 24) && s[3..].parse::<u32>().is_ok_and(|m| m < 60)
+}
 
 fn is_hex_color(s: &str) -> bool {
     s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit())
@@ -51,6 +62,11 @@ pub fn metrics_latest(monitor: State<Arc<Monitor>>) -> Option<Metrics> {
 #[tauri::command]
 pub fn metrics_history(monitor: State<Arc<Monitor>>) -> Vec<Metrics> {
     monitor.history()
+}
+
+/// Whether `value` is allowed for setting `key` (also used when importing settings).
+pub fn valid_setting(key: &str, value: &Value) -> bool {
+    SETTINGS.iter().any(|(k, valid)| *k == key && valid(value))
 }
 
 #[tauri::command]

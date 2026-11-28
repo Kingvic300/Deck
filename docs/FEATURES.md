@@ -46,6 +46,7 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Viewer: PowerPoint .pptx and .odp (titles and text outline per slide) | Tested | Layout, shapes and pictures are not drawn |
 | Viewer: images (zoom, pan, rotate, transparency), video and audio (Deck's own player controls) | Verified | Media streams from a built-in server on 127.0.0.1 with byte ranges, because WebKitGTK can't play asset:// URLs |
 | Viewer: code with syntax highlighting, Markdown rendered and sanitized, fonts, archive listings, hex dump with built-in file type detection | Tested | .tar.xz/.zst/.bz2 decompressed in-process (liblzma compiled in, ruzstd, bzip2-rs) |
+| Viewer player: Space plays and pauses anywhere on the page, resume where you stopped (videos 2 min+, audio 10 min+), previous and next file in the folder | Implemented | |
 | Downloads watcher: finished downloads open in the Viewer, notify, or nothing | Verified | Ignores .part/.crdownload until the download completes |
 | Keep running in the background (autostart hidden, close hides) and "Open with Deck" for common file types | Implemented | Desktop entry declares MIME types without becoming the default |
 | Checksums MD5, SHA-256, SHA-512 | Tested | |
@@ -55,10 +56,14 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | File Search by name | Tested | Skips /proc, /sys, /dev, /run |
 | Storage Manager: drives (lsblk), SMART (Polkit), mount/unmount/eject (udisks) | Live | SMART needs the password prompt |
 | Format removable partitions | Implemented | Removable or USB only, unmounted, typed confirmation; not run on this machine |
-| Treemap, large files, duplicates (SHA-256), empty folders | Tested | |
+| Treemap, large files, duplicates (SHA-256), empty folders | Tested | Live progress while scanning |
 | Benchmark | Implemented | 256 MiB sequential write and read |
 | Partition create/delete | Not started | Deck points to GParted for internal disks on purpose |
-| SFTP/SMB browsing, ISO mounting, batch rename, secure delete | Not started | |
+| Network shares (SFTP, SMB, FTP, WebDAV) through GVfs in the File Manager sidebar | Implemented | Asks before trusting an unknown SFTP server |
+| Disk images (ISO, IMG) mounted read-only through udisks, eject from the sidebar | Implemented | |
+| Batch rename: find and replace, add text, name and number, change case, with preview | Tested | Swaps and shifts handled through temporary names; unit tested |
+| Startup disks (/etc/fstab): add by UUID with nofail, remove non-system entries | Implemented | Checked with findmnt --verify before saving; backup at /etc/fstab.deck-backup |
+| Secure delete | Not started | |
 
 ## Performance
 
@@ -83,16 +88,30 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Startup: autostart entries enable/disable/add/remove, cron jobs | Live | |
 | Updates: APT, Flatpak, Snap; security marking; refresh; install selected | Live (read) | Kali has no separate security pocket |
 | Power: profiles, battery health and history, screen timeouts, suspend/hibernate | Live | Battery history every 5 min |
+| Firmware updates (fwupd): devices, available updates with release notes, install | Implemented | fwupd asks for authorization itself; 14 devices listed here |
+| Date and time: time zone, automatic time (NTP), manual time; system language (generates missing locales); keyboard layouts and switch key | Implemented | timedatectl/localectl through Polkit; layouts applied to the running X11 session too |
+| Users: list, administrator rights (sudo/wheel), change password, add user, automatic login (LightDM) | Implemented | Passwords reach chpasswd on stdin; refuses to remove the last administrator |
+| Printers (CUPS): start the service, find network and USB printers, add with driverless printing, default, test page, pause, queue, cancel | Implemented | CUPS is installed but stopped here |
+| Tray icon: Wi-Fi, Bluetooth and mute toggles; quick settings panel (Wi-Fi, Bluetooth, volume, output, brightness, night light, power profile, laptop battery) | Implemented | On Linux the tray shows a menu; the panel opens from it |
+| Brightness (systemd-logind) and night light (GNOME setting or xrandr gamma) with schedule | Implemented | Night light follows its schedule while Deck runs |
+| Setup checklist: missing tools grouped by package with one-click install; dashboard reminder | Implemented | |
+| Settings export and import (settings, rules, notes, cd history, resume positions) | Implemented | Imported rules that run programs arrive turned off |
+| Sound: output and input devices, ports, device and per-app volume and mute, move an app to another output, switch to a headset when it connects | Implemented | pactl (PulseAudio or PipeWire); device list checked against PipeWire 1.6 |
 
 ## Network and security
 
 | Feature | Status | Notes |
 | :-- | :-- | :-- |
-| Interfaces, addresses, DNS, gateway, Wi-Fi list, saved connections, VPN status | Live | Saved passwords never read |
+| Interfaces, addresses, DNS, gateway, Wi-Fi list, saved connections, VPN status | Live | Saved passwords read only when you press Share |
+| Pocket router (MiFi) battery from the router's local web interface (ZTE-style and Huawei HiLink), with low-battery alert | Live | Only private gateway addresses are contacted; read 25% from a ZTE-style MiFi here |
+| Data use per app (TCP byte counters from `ss`, no root) | Implemented | UDP/QUIC traffic is not counted |
+| DNS servers per connection with presets; hosts file (block sites, local names) in a Deck-managed section | Implemented | Backup kept as /etc/hosts.deck-backup |
+| Wi-Fi: join (visible or hidden), disconnect, forget, auto-connect and priority, share as QR code, hotspot | Implemented | Passwords reach nmcli on stdin, never on a command line; a failed first join removes the new profile |
 | Listening ports and active connections with owning process | Live | |
 | Neighbours (devices on the network, passive) | Live | No network scanning |
 | Public IP (ipify), ping, traceroute, DNS, connectivity checks, speed test (Cloudflare) | Implemented | Network requests only when you start them |
-| Bluetooth: power, scan, pair, connect, forget, battery level | Live (read) | |
+| Bluetooth: power, scan, pair (then trust and connect), connect, forget, battery level; also a Network Manager tab | Live (read) | Pairing uses a no-input agent; devices that need a typed PIN pair from desktop settings |
+| Device alerts: Wi-Fi connects or drops, Bluetooth device connects or disconnects, Bluetooth battery at 20% or below | Implemented | Checked every 16 s; setting in Notifications |
 | Security audit with evidence, issues vs potential risks, report | Live | 11 findings here, no false positives after fixing merged-/usr SUID matching |
 | UFW: status, enable/disable, add/delete rules | Implemented | Polkit; UFW not installed here |
 | Authentication log, authorized keys, Flatpak permissions | Live | |
@@ -134,6 +153,7 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Feature | Status | Notes |
 | :-- | :-- | :-- |
 | Terminal: PTY, tabs, split panes, find, copy/paste, themes, font size, shell choice | Verified | Sessions survive switching modules |
+| Terminal: `cd NAME` finds folders by name, ranked by the folders you visit most, with suggestions when nothing matches | Tested | bash and zsh, through a startup layer that runs your own files unchanged |
 | Clipboard history: text and images, opt-in, local, password managers excluded, pin, viewer | Verified | Screenshot copied with xfce4-screenshooter was recorded |
 | Screenshots (xfce4-screenshooter, gnome-screenshot, spectacle, scrot, import, grim) | Implemented | |
 | Screen recording (ffmpeg, X11) | Implemented | |

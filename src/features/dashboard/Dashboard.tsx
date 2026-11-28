@@ -6,6 +6,8 @@ import { Button, cx, Notice, PageHeader, Panel } from "../../components/ui";
 import { isTauri } from "../../services/api";
 import { useSettings } from "../../stores/settings";
 import { useEnvironment } from "../../stores/environment";
+import { navigate } from "../../hooks/useRoute";
+import { missingTools } from "../settings/Setup";
 import { useMetrics } from "../../stores/metrics";
 import { duration } from "../../utils/format";
 import { VitalsStrip, WIDGETS } from "./widgets";
@@ -60,6 +62,24 @@ export default function Dashboard() {
         }
       />
       {isTauri && !editing && <VitalsStrip />}
+      {env && !settings.setupChecklistDismissed && (() => {
+        const missing = missingTools(env, settings.disabledModules);
+        if (!missing.length) return null;
+        const modules = new Set(missing.flatMap((m) => m.modules.map((x) => x.id))).size;
+        return (
+          <div className="mb-4">
+            <Notice>
+              {missing.length} system package{missing.length === 1 ? " is" : "s are"} missing, so parts of {modules} module{modules === 1 ? "" : "s"} are unavailable.
+              <Button className="ml-3 h-7" onClick={() => navigate("setup")}>
+                Review
+              </Button>
+              <Button className="ml-2 h-7" variant="ghost" onClick={() => set("setupChecklistDismissed", true)}>
+                Dismiss
+              </Button>
+            </Notice>
+          </div>
+        );
+      })()}
       {!isTauri && (
         <div className="mb-4">
           <Notice tone="warn">You are viewing Deck in a browser. Live system data is only available in the desktop app (`npm run tauri dev`).</Notice>

@@ -84,7 +84,8 @@
       "deb": {
         "depends": [
           "libwebkit2gtk-4.1-0",
-          "libgtk-3-0"
+          "libgtk-3-0",
+          "libayatana-appindicator3-1"
         ],
         "section": "utils",
         "desktopTemplate": "deck.desktop"
@@ -93,7 +94,12 @@
         "bundleMediaFramework": false
       },
       "rpm": {
-        "desktopTemplate": "deck.desktop"
+        "desktopTemplate": "deck.desktop",
+        "depends": [
+          "webkit2gtk4.1",
+          "gtk3",
+          "libayatana-appindicator-gtk3"
+        ]
       }
     },
     "homepage": "https://github.com/Kingvic300/Deck",

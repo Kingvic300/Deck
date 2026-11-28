@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -42,6 +42,13 @@ export type Settings = {
   filesView: "list" | "grid";
   downloadAction: "open" | "notify" | "off";
   runInBackground: boolean;
+  audioAutoSwitch: boolean;
+  deviceAlerts: boolean;
+  nightLight: "off" | "on" | "schedule";
+  nightLightTemp: number;
+  nightLightFrom: string;
+  nightLightTo: string;
+  setupChecklistDismissed: boolean;
 };
 
 export const api = {
@@ -95,6 +102,7 @@ export const api = {
   duplicates: (root: string, minBytes: number) => call<Scan<DuplicateGroup[]>>("storage_duplicates", { root, minBytes }),
   emptyFolders: (root: string) => call<Scan<string[]>>("storage_empty_folders", { root }),
   storageCancel: () => call<void>("storage_cancel"),
+  storageProgress: () => call<ScanProgress>("storage_progress"),
   removeEmpty: (paths: string[]) => call<number>("storage_remove_empty", { paths }),
   cleanupScan: () => call<CleanupCategory[]>("cleanup_scan"),
   cleanupClean: (id: string) => call<number>("cleanup_clean", { id }),
@@ -132,6 +140,57 @@ export const api = {
   netOverview: () => call<NetOverview>("net_overview"),
   netConnection: (action: "up" | "down", name: string) => call<string>("net_connection", { action, name }),
   netWifi: (on: boolean | null, rescan: boolean) => call<void>("net_wifi", { on, rescan }),
+  wifiConnect: (ssid: string, password: string | null, security: string, hidden = false) => call<string>("net_wifi_connect", { ssid, password, security, hidden }),
+  wifiSaved: () => call<WifiSaved>("net_wifi_saved"),
+  routerBattery: () => call<{ percent: number; approximate: boolean; charging: boolean | null; network: string | null } | null>("net_router_battery"),
+  wifiProfile: (uuid: string, autoconnect: boolean, priority: number) => call<void>("net_wifi_profile", { uuid, autoconnect, priority }),
+  wifiForget: (uuid: string) => call<void>("net_wifi_forget", { uuid }),
+  wifiShare: (uuid: string) => call<WifiShare>("net_wifi_share", { uuid }),
+  hotspot: (on: boolean, ssid?: string, password?: string) => call<void>("net_hotspot", { on, ssid: ssid ?? null, password: password ?? null }),
+  sound: () => call<Sound>("sound_status"),
+  firmware: () => call<Firmware>("fw_status"),
+  firmwareRefresh: () => call<void>("fw_refresh"),
+  firmwareUpdate: (id: string) => call<string>("fw_update", { id }),
+  dateTime: () => call<DateTimeInfo>("dt_status"),
+  dateTimeSet: (change: { timezone?: string; ntp?: boolean; time?: string }) => call<void>("dt_set", { timezone: change.timezone ?? null, ntp: change.ntp ?? null, time: change.time ?? null }),
+  setLanguage: (locale: string) => call<void>("dt_language", { locale }),
+  setLayouts: (layouts: string[], switchKey: string | null) => call<void>("dt_layouts", { layouts, switchKey }),
+  users: () => call<UsersInfo>("users_list"),
+  userPassword: (user: string, password: string) => call<void>("users_password", { user, password }),
+  userAdmin: (user: string, on: boolean) => call<void>("users_admin", { user, on }),
+  userAdd: (name: string, fullName: string, password: string, admin: boolean) => call<void>("users_add", { name, fullName, password, admin }),
+  userAutologin: (user: string | null) => call<void>("users_autologin", { user }),
+  printing: () => call<Printing>("print_status"),
+  printStart: () => call<void>("print_start"),
+  printDiscover: () => call<FoundPrinter[]>("print_discover"),
+  printAdd: (name: string, uri: string) => call<void>("print_add", { name, uri }),
+  printAction: (action: "default" | "remove" | "test" | "enable" | "disable" | "cancel" | "cancel-all", target: string) => call<string>("print_action", { action, target }),
+  brightness: () => call<{ device: string; percent: number } | null>("screen_brightness"),
+  setBrightness: (percent: number) => call<void>("screen_set_brightness", { percent }),
+  nightStatus: () => call<NightLight>("night_status"),
+  nightSync: () => call<NightLight>("night_sync"),
+  nightPreview: (kelvin: number) => call<void>("night_preview", { kelvin }),
+  shares: () => call<[Share[], DiskImage[]]>("shares_list"),
+  shareConnect: (uri: string, opts: { user?: string; password?: string; domain?: string; trustHost?: boolean }) => call<string>("shares_connect", { uri, user: opts.user ?? null, password: opts.password ?? null, domain: opts.domain ?? null, trustHost: !!opts.trustHost }),
+  shareDisconnect: (uri: string) => call<void>("shares_disconnect", { uri }),
+  imageMount: (path: string) => call<string>("image_mount", { path }),
+  imageEject: (device: string) => call<void>("image_eject", { device }),
+  batchRename: (items: [string, string][]) => call<number>("fs_batch_rename", { items }),
+  dataUse: () => call<DataUse>("net_data_use"),
+  dataUseReset: () => call<void>("net_data_use_reset"),
+  hostsDns: () => call<HostsDns>("hosts_status"),
+  hostsSet: (entries: HostEntry[]) => call<void>("hosts_set", { entries }),
+  dnsSet: (uuid: string, servers: string[]) => call<void>("dns_set", { uuid, servers }),
+  startupDisks: () => call<StartupDisks>("fstab_status"),
+  fstabAdd: (uuid: string, mountpoint: string) => call<void>("fstab_add", { uuid, mountpoint }),
+  fstabRemove: (line: number) => call<void>("fstab_remove", { line }),
+  settingsExport: (path: string, browser: unknown) => call<void>("settings_export", { path, browser }),
+  settingsImport: (path: string) => call<ImportSummary>("settings_import", { path }),
+  quickOpen: () => call<void>("quick_open"),
+  quickOpenDeck: (module?: string) => call<void>("quick_open_deck", { module: module ?? null }),
+  soundUse: (kind: "output" | "input", name: string) => call<void>("sound_use", { kind, name }),
+  soundSet: (kind: "output" | "input" | "app", target: string, change: { volume?: number; mute?: boolean; port?: string }) => call<void>("sound_set", { kind, target, volume: change.volume ?? null, mute: change.mute ?? null, port: change.port ?? null }),
+  soundMoveApp: (stream: number, sink: string) => call<void>("sound_move_app", { stream, sink }),
   ping: (host: string, count: number) => call<string>("net_ping", { host, count }),
   traceroute: (host: string) => call<string>("net_traceroute", { host }),
   dns: (name: string, record: string) => call<string>("net_dns", { name, record }),

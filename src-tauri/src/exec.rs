@@ -41,6 +41,15 @@ fn missing(program: &str) -> AppError {
         "timeshift" => "timeshift",
         "nmcli" => "network-manager",
         "ss" | "ip" => "iproute2",
+        "pactl" => "pulseaudio-utils",
+        "fwupdmgr" => "fwupd",
+        "lpstat" | "lp" | "cancel" => "cups-client",
+        "lpadmin" | "lpinfo" => "cups",
+        "gio" => "libglib2.0-bin",
+        "xrandr" => "x11-xserver-utils",
+        "setxkbmap" => "x11-xkb-utils",
+        "timedatectl" | "localectl" | "busctl" => "systemd",
+        "findmnt" => "util-linux",
         "zip" | "unzip" => program,
         "7z" => "7zip",
         other => other,
@@ -120,16 +129,30 @@ pub fn run_ok(program: &str, args: &[&str], timeout: Duration) -> AppResult<Stri
 
 /// Run a privileged action through Polkit (pkexec). The desktop shows its own password prompt.
 pub fn privileged(program: &str, args: &[&str], timeout: Duration) -> AppResult<String> {
+    privileged_stdin(program, args, None, timeout)
+}
+
+/// `privileged` with data on stdin (passwords, file contents), never on the command line.
+pub fn privileged_stdin(program: &str, args: &[&str], stdin: Option<&[u8]>, timeout: Duration) -> AppResult<String> {
     let path = which(program).ok_or_else(|| missing(program))?;
     let mut full: Vec<&str> = vec![path.to_str().unwrap_or(program)];
     full.extend_from_slice(args);
-    let o = run("pkexec", &full, timeout)?;
+    let o = run_full("pkexec", &full, &[], None, stdin, timeout)?;
     match o.status {
         Some(0) => Ok(o.stdout),
         Some(126) => Err(AppError::Other("Authorization was cancelled.".into())),
         Some(127) => Err(AppError::Other("Not authorized. Polkit refused the request.".into())),
         _ => Err(AppError::Other(o.stderr.trim().lines().last().unwrap_or("the command failed").to_string())),
     }
+}
+
+/// Replace a system file as root in one password prompt: optionally copy the old file to
+/// `backup` first, create the folder if needed, then write `data`. The script is fixed and
+/// paths are passed as arguments, so nothing from the caller is ever parsed by the shell.
+pub fn privileged_write(path: &str, data: &[u8], backup: Option<&str>) -> AppResult<()> {
+    const SCRIPT: &str = r#"set -e; if [ -n "$2" ] && [ -e "$1" ]; then cp -p -- "$1" "$2"; fi; mkdir -p -- "$(dirname -- "$1")"; cat > "$1""#;
+    privileged_stdin("sh", &["-c", SCRIPT, "sh", path, backup.unwrap_or("")], Some(data), LONG)?;
+    Ok(())
 }
 
 pub const SHORT: Duration = Duration::from_secs(10);

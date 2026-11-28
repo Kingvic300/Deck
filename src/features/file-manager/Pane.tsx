@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as RMouseEvent } from "react";
 import {
   ArrowLeft, ArrowRight, ArrowUp, Archive, ChevronRight, ClipboardPaste, Copy, Eye, EyeOff, FilePlus, FolderInput, FolderOpen, FolderPlus, Info,
-  LayoutGrid, List, PackageOpen, Pencil, RefreshCw, Scissors, Trash2, X,
+  LayoutGrid, List, PackageOpen, Pencil, RefreshCw, Scissors, Trash2, X, Disc,
 } from "lucide-react";
+import { BatchRename } from "./BatchRename";
 import { api, errorMessage } from "../../services/api";
 import { useSettings } from "../../stores/settings";
 import { cx, Skeleton } from "../../components/ui";
@@ -17,7 +18,7 @@ import { ContextMenu, type MenuItem } from "./ContextMenu";
 import { QuickLook, Thumbnail } from "./Media";
 
 type SortKey = "name" | "size" | "modified" | "type";
-type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "trash"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
+type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "batch-rename"; paths: string[] } | { kind: "trash"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
 
 /** Copy/cut buffer shared by every pane and tab. */
 let clipboard: { paths: string[]; cut: boolean } | null = null;
@@ -224,6 +225,8 @@ export function Pane({
     return [
       { label: isDirLike(entry) ? "Open" : "Open with default app", icon: FolderOpen, run: () => open(entry), hidden: many },
       { label: "Rename…", icon: Pencil, run: () => setDialog({ kind: "rename", entry }), hidden: many, shortcut: "F2" },
+      { label: `Rename ${selected.size} items…`, icon: Pencil, run: () => setDialog({ kind: "batch-rename", paths }), hidden: !many || !listing?.writable, shortcut: "F2" },
+      { label: "Mount disk image", icon: Disc, run: () => run(() => api.imageMount(entry.path).then((dir) => go(dir)), `Mounted “${entry.name}” (read-only).`), hidden: many || !/\.(iso|img)$/i.test(entry.name) },
       { label: "Copy", icon: Copy, run: () => copy(false), shortcut: "Ctrl C" },
       { label: "Cut", icon: Scissors, run: () => copy(true), shortcut: "Ctrl X" },
       { label: "Paste into folder", icon: ClipboardPaste, run: () => clipboard && transfer(clipboard.paths, entry.path, clipboard.cut), hidden: !clipboard || !isDirLike(entry) || many },
@@ -258,6 +261,7 @@ export function Pane({
     else if (e.altKey && k === "ArrowRight") goForward();
     else if (k === "Delete") askTrash();
     else if (k === "F2" && one) setDialog({ kind: "rename", entry: one });
+    else if (k === "F2" && selectedEntries.length > 1 && listing?.writable) setDialog({ kind: "batch-rename", paths: selectedEntries.map((x) => x.path) });
     else if (k === "F5") load(path);
     else if (ctrl && k.toLowerCase() === "a") setSelected(new Set(entries.map((x) => x.path)));
     else if (ctrl && k.toLowerCase() === "c") copy(false);
@@ -518,6 +522,17 @@ export function Pane({
           onSubmit={async (name) => {
             const to = await api.rename(dialog.entry.path, name);
             setSelected(new Set([to]));
+            onChanged();
+          }}
+        />
+      )}
+      {dialog?.kind === "batch-rename" && (
+        <BatchRename
+          paths={dialog.paths}
+          onClose={() => setDialog(null)}
+          onDone={(n) => {
+            setSelected(new Set());
+            setNotice(`Renamed ${n} item${n === 1 ? "" : "s"}.`);
             onChanged();
           }}
         />

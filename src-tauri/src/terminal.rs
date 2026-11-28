@@ -1,6 +1,11 @@
 //! Terminal sessions on real pseudo-terminals (portable-pty). Output streams to the web view as
 //! `pty-output` events; keystrokes come back through `pty_write`. Only shells listed in
 //! /etc/shells can be started.
+//!
+//! bash and zsh start with Deck's small startup layer (src/shell), which runs the user's own
+//! startup files unchanged and then adds a `cd` that finds folders by name (`cd Fuse` from
+//! anywhere goes to ~/Documents/Fuse), ranked by the folders you visit most. Other shells start
+//! as plain login shells.
 
 use std::collections::HashMap;
 use std::io::{Read, Write};
@@ -9,7 +14,7 @@ use std::sync::{Arc, Mutex};
 
 use portable_pty::{native_pty_system, Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult};
 
@@ -35,6 +40,55 @@ struct Output {
 #[derive(Clone, Serialize)]
 struct Exit {
     id: u32,
+}
+
+const SHELL_FILES: [(&str, &str); 5] = [
+    ("deck-cd.sh", include_str!("shell/deck-cd.sh")),
+    ("bashrc", include_str!("shell/bashrc")),
+    ("zsh/.zshenv", include_str!("shell/zsh/.zshenv")),
+    ("zsh/.zprofile", include_str!("shell/zsh/.zprofile")),
+    ("zsh/.zshrc", include_str!("shell/zsh/.zshrc")),
+];
+
+/// Write the startup layer into Deck's data folder (private to the user, unlike /tmp) and
+/// return that folder. Files are rewritten only when their content changed.
+fn shell_layer(app: &AppHandle) -> Option<std::path::PathBuf> {
+    let dir = app.path().app_data_dir().ok()?.join("shell");
+    for (name, body) in SHELL_FILES {
+        let path = dir.join(name);
+        if std::fs::read_to_string(&path).ok().as_deref() != Some(body) {
+            std::fs::create_dir_all(path.parent()?).ok()?;
+            std::fs::write(&path, body).ok()?;
+        }
+    }
+    Some(dir)
+}
+
+/// Arguments and environment that start `shell` as a login shell with Deck's startup layer.
+fn integrate(cmd: &mut CommandBuilder, shell: &str, layer: Option<&std::path::Path>) {
+    let name = std::path::Path::new(shell).file_name().and_then(|n| n.to_str()).unwrap_or("");
+    if let Some(dir) = layer {
+        // Folders visited in Deck's terminal, for ranking `cd` matches.
+        cmd.env("DECK_CD_HISTORY", dir.join("cd-history"));
+    }
+    match (name, layer) {
+        ("zsh", Some(dir)) => {
+            cmd.arg("-l");
+            if let Ok(z) = std::env::var("ZDOTDIR") {
+                cmd.env("DECK_USER_ZDOTDIR", z);
+            }
+            cmd.env("ZDOTDIR", dir.join("zsh"));
+        }
+        // bash ignores --rcfile in a login shell, so the rc file does the login part itself.
+        ("bash", Some(dir)) => {
+            cmd.arg("--rcfile");
+            cmd.arg(dir.join("bashrc"));
+            cmd.arg("-i");
+        }
+        _ => {
+            cmd.arg("-l");
+        }
+    }
 }
 
 pub fn shells() -> Vec<String> {
@@ -66,7 +120,11 @@ pub fn pty_open(app: AppHandle, state: State<'_, Arc<Terminals>>, shell: Option<
     }
     let pair = native_pty_system().openpty(PtySize { rows: rows.max(5), cols: cols.max(20), pixel_width: 0, pixel_height: 0 }).map_err(|e| AppError::Other(e.to_string()))?;
     let mut cmd = CommandBuilder::new(&shell);
-    cmd.arg("-l");
+    let layer = shell_layer(&app);
+    if layer.is_none() {
+        log::warn!("terminal: could not write the shell startup layer; starting {shell} without it");
+    }
+    integrate(&mut cmd, &shell, layer.as_deref());
     cmd.env("TERM", "xterm-256color");
     cmd.env("COLORTERM", "truecolor");
     let dir = cwd.filter(|d| std::path::Path::new(d).is_dir()).or_else(|| std::env::var("HOME").ok());

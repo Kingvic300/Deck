@@ -6,6 +6,7 @@ import { useMetrics } from "../../stores/metrics";
 import { cx, Meter } from "../../components/ui";
 import { bytes, ratio } from "../../utils/format";
 import type { Place } from "../../types/system";
+import { NetworkPlaces } from "./Network";
 
 const PLACE_ICON: Record<string, LucideIcon> = {
   home: Home,
@@ -76,6 +77,8 @@ export function Places({ places, current, inTrash, trashCount, onGo, onTrash }: 
           );
         })}
       </Group>
+
+      <NetworkPlaces current={inTrash ? null : current} onGo={onGo} />
 
       <ul>
         <Row icon={Trash2} label="Trash" active={inTrash} onClick={onTrash}>

@@ -6,7 +6,8 @@ import { Button, cx, Empty, Notice, PageHeader, Panel, Toggle, Skeleton } from "
 import { ConfirmDialog } from "../../components/dialog";
 import type { BtDevice } from "../../types/system";
 
-export default function BluetoothPage() {
+/** Bluetooth controls. `embedded` drops the page header so the Network Manager can show it as a tab. */
+export default function BluetoothPage({ embedded }: { embedded?: boolean } = {}) {
   const { data, error, refresh } = usePoll(api.bluetooth, { interval: 10000 });
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
@@ -27,7 +28,7 @@ export default function BluetoothPage() {
   if (!data.available)
     return (
       <div>
-        <PageHeader title="Bluetooth" />
+        {!embedded && <PageHeader title="Bluetooth" />}
         <Notice>No Bluetooth adapter is available, or BlueZ is not installed (`sudo apt install bluez`). If the adapter is blocked, check `rfkill list`.</Notice>
       </div>
     );
@@ -61,28 +62,34 @@ export default function BluetoothPage() {
         </>
       ) : (
         <Button disabled={busy !== null} onClick={() => act(d.mac, api.btAction("pair", d.mac), `Paired with ${d.name}.`)}>
-          {busy === d.mac ? "Pairing…" : "Pair"}
+          {busy === d.mac ? "Pairing…" : "Pair and connect"}
         </Button>
       )}
     </li>
   );
 
+  const subtitle = data.controller ? `Adapter “${data.controller}”${data.discoverable ? ", visible to other devices" : ""}` : undefined;
+  const controls = (
+    <>
+      <label className="flex items-center gap-2">
+        <Toggle label="Bluetooth" checked={data.powered} onChange={(on) => act("power", api.btAction(on ? "power-on" : "power-off"), `Bluetooth turned ${on ? "on" : "off"}.`)} /> On
+      </label>
+      <Button variant="ghost" onClick={refresh} title="Refresh">
+        <RefreshCw />
+      </Button>
+    </>
+  );
+
   return (
     <div className="space-y-4">
-      <PageHeader
-        title="Bluetooth"
-        subtitle={data.controller ? `Adapter “${data.controller}”${data.discoverable ? ", visible to other devices" : ""}` : undefined}
-        actions={
-          <>
-            <label className="flex items-center gap-2">
-              <Toggle label="Bluetooth" checked={data.powered} onChange={(on) => act("power", api.btAction(on ? "power-on" : "power-off"), `Bluetooth turned ${on ? "on" : "off"}.`)} /> On
-            </label>
-            <Button variant="ghost" onClick={refresh}>
-              <RefreshCw />
-            </Button>
-          </>
-        }
-      />
+      {embedded ? (
+        <div className="flex items-center gap-3">
+          {controls}
+          <span className="text-meta text-fg-3">{subtitle}</span>
+        </div>
+      ) : (
+        <PageHeader title="Bluetooth" subtitle={subtitle} actions={controls} />
+      )}
       {msg && <Notice tone={msg.tone}>{msg.text}</Notice>}
       <Panel title="Paired devices">{paired.length ? <ul className="divide-y divide-line-soft">{paired.map((d) => <Row key={d.mac} d={d} />)}</ul> : <Empty>No paired devices.</Empty>}</Panel>
       <Panel
@@ -93,7 +100,8 @@ export default function BluetoothPage() {
           </Button>
         }
       >
-        {nearby.length ? <ul className="divide-y divide-line-soft">{nearby.map((d) => <Row key={d.mac} d={d} />)}</ul> : <Empty>{data.powered ? "Press Scan to look for devices in pairing mode." : "Turn Bluetooth on to find devices."}</Empty>}
+        {nearby.length ? <ul className="divide-y divide-line-soft">{nearby.map((d) => <Row key={d.mac} d={d} />)}</ul> : <Empty>{data.powered ? "Put the device in pairing mode, then press Scan." : "Turn Bluetooth on to find devices."}</Empty>}
+        <p className="mt-2 text-meta text-fg-3">Devices that ask you to type a PIN (some keyboards and phones) pair from your desktop’s Bluetooth settings.</p>
       </Panel>
       {forget && <ConfirmDialog title={`Forget ${forget.name}?`} body="The device is unpaired. You will need to pair it again to use it." confirm="Forget" onClose={() => setForget(null)} onConfirm={() => act(forget.mac, api.btAction("remove", forget.mac), `${forget.name} forgotten.`)} />}
     </div>

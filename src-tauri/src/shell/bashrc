@@ -1,0 +1,24 @@
+# Deck terminal (generated on every start): run bash's login startup files as `bash -l` would,
+# then add Deck's `cd` folder search. Your own files are not changed.
+[ -r /etc/profile ] && . /etc/profile
+for __deck_f in "$HOME/.bash_profile" "$HOME/.bash_login" "$HOME/.profile"; do
+  if [ -r "$__deck_f" ]; then
+    . "$__deck_f"
+    break
+  fi
+done
+unset __deck_f
+. "${BASH_SOURCE[0]%/*}/deck-cd.sh"
+# Leave cd alone if your own setup already replaced it (an alias, zoxide, a function).
+if [ "$(type -t cd)" = builtin ]; then
+  function cd { __deck_cd "$@"; }
+fi
+# Remember visited folders for `cd` ranking, whichever way you change folder.
+__deck_last_pwd=$PWD
+__deck_prompt() {
+  if [ "$PWD" != "$__deck_last_pwd" ]; then
+    __deck_last_pwd=$PWD
+    __deck_record
+  fi
+}
+PROMPT_COMMAND="__deck_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"

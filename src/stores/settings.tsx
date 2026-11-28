@@ -20,6 +20,13 @@ export const DEFAULT_SETTINGS: Settings = {
   filesView: "list",
   downloadAction: "open",
   runInBackground: false,
+  audioAutoSwitch: true,
+  deviceAlerts: true,
+  nightLight: "off",
+  nightLightTemp: 4000,
+  nightLightFrom: "20:00",
+  nightLightTo: "07:00",
+  setupChecklistDismissed: false,
 };
 
 type Ctx = {
