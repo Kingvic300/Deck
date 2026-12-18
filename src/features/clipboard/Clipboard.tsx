@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Copy, Image as ImageIcon, Pin, PinOff, Search, Trash2, Type, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Copy, Image as ImageIcon, Pin, PinOff, Trash2, Type, X } from "lucide-react";
 import { api, assetUrl, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useSettings } from "../../stores/settings";
 import { Button, cx, Empty, Notice, PageHeader, Panel, SettingRow, Skeleton, Toggle } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
+import { NoMatches, SearchField, Segmented } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { fmtDate, timeAgo } from "../../utils/format";
 
 type Item = { id: number; at: number; text: string; image: string | null; pinned: boolean };
@@ -36,14 +38,15 @@ export default function Clipboard() {
   }, [data]);
 
   const all = data?.[0] ?? [];
+  const match = useMemo(() => matcher(q), [q]);
   const items = useMemo(
     () =>
       all.filter((i) => {
         if (filter === "text" && i.image) return false;
         if (filter === "image" && !i.image) return false;
-        return !q || (!i.image && i.text.toLowerCase().includes(q.toLowerCase()));
+        return !q.trim() || (!i.image && match(i.text));
       }),
-    [all, q, filter],
+    [all, q, match, filter],
   );
   const counts = { all: all.length, text: all.filter((i) => !i.image).length, image: all.filter((i) => i.image).length };
 
@@ -72,24 +75,17 @@ export default function Clipboard() {
       <section>
         <div className="mb-3 flex flex-wrap items-center gap-2">
           <h2 className="mr-2 text-title font-semibold">History</h2>
-          <div className="flex rounded-md border border-line p-0.5" role="radiogroup" aria-label="Show">
-            {(
-              [
-                ["all", "All"],
-                ["text", "Text"],
-                ["image", "Images"],
-              ] as [Filter, string][]
-            ).map(([f, label]) => (
-              <button key={f} type="button" role="radio" aria-checked={filter === f} onClick={() => setFilter(f)} className={cx("flex h-7 items-center gap-1.5 rounded px-2.5", filter === f ? "bg-hover text-fg" : "text-fg-2 hover:text-fg")}>
-                {label}
-                <span className="num text-meta text-fg-3">{counts[f]}</span>
-              </button>
-            ))}
-          </div>
-          <label className="flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-            <Search className="size-3.5 text-fg-3" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search text" className="w-full bg-transparent focus-visible:outline-none" />
-          </label>
+          <Segmented
+            label="Show"
+            value={filter}
+            onChange={setFilter}
+            options={[
+              { value: "all", label: "All", count: counts.all },
+              { value: "text", label: "Text", count: counts.text },
+              { value: "image", label: "Images", count: counts.image },
+            ]}
+          />
+          <SearchField value={q} onChange={setQ} placeholder="Filter copied text" />
           <Button variant="ghost" className="ml-auto" disabled={!all.length} onClick={() => setClear(true)}>
             <Trash2 /> Clear all
           </Button>
@@ -97,8 +93,10 @@ export default function Clipboard() {
 
         {!data ? (
           <Skeleton variant="cards" count={8} />
+        ) : items.length === 0 && all.length ? (
+          <NoMatches query={q} noun="copies" onClear={() => { setQ(""); setFilter("all"); }} />
         ) : items.length === 0 ? (
-          <Empty>{!settings.clipboardHistory ? "History is off." : all.length ? "Nothing matches." : "Nothing copied yet."}</Empty>
+          <Empty>{!settings.clipboardHistory ? "History is off." : "Nothing copied yet."}</Empty>
         ) : (
           <ul className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(15rem, 1fr))" }}>
             {items.map((i, n) => (

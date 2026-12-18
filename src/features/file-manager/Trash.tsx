@@ -59,7 +59,7 @@ export function TrashView({ onNotice, onError }: { onNotice: (s: string | null) 
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-auto">
-        <table className="num w-full border-separate border-spacing-0">
+        <table className="num w-full border-separate border-spacing-0 whitespace-nowrap">
           <thead className="sticky top-0 bg-bg text-meta text-fg-3">
             <tr>
               <th className="w-10 border-b border-line py-1.5 pl-4 text-left font-normal">
@@ -94,10 +94,10 @@ export function TrashView({ onNotice, onError }: { onNotice: (s: string | null) 
                   <td>
                     <span className="flex items-center gap-2.5">
                       <Icon className={cx("size-4 shrink-0", t.isDir ? "text-accent" : "text-fg-3")} />
-                      <span className="truncate">{t.name}</span>
+                      <span className="max-w-96 truncate" title={t.name}>{t.name}</span>
                     </span>
                   </td>
-                  <td className="selectable max-w-0 truncate font-mono text-meta text-fg-3" title={t.originalPath}>
+                  <td className="selectable w-full max-w-0 truncate font-mono text-meta text-fg-3" title={t.originalPath}>
                     {t.originalPath.slice(0, t.originalPath.length - t.name.length - 1) || "/"}
                   </td>
                   <td className="pr-4 text-right text-fg-2">{t.size != null ? bytes(t.size) : t.entries != null ? `${t.entries} items` : "—"}</td>

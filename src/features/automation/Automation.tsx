@@ -146,7 +146,7 @@ export default function Automation() {
                   <td className="num w-44 py-1.5 text-meta text-fg-3">{fmtDate(x.at)}</td>
                   <td className={cx("w-16 text-meta font-medium", x.status === "ok" ? "text-ok" : "text-bad")}>{x.status}</td>
                   <td className="w-56 truncate">{rules.find((r) => r.id === x.ruleId)?.name ?? `rule ${x.ruleId}`}</td>
-                  <td className="selectable max-w-0 truncate font-mono text-meta text-fg-2" title={x.detail}>
+                  <td className="selectable w-full max-w-0 truncate font-mono text-meta text-fg-2" title={x.detail}>
                     {x.detail}
                   </td>
                 </tr>

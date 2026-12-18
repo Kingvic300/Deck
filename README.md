@@ -27,7 +27,7 @@ Rust and React.
 | Section | Modules |
 | :-- | :-- |
 | **Overview** | Dashboard with live CPU, memory, disks, network, sensors, battery, GPU, processes, services, updates and health; Command Center (`Ctrl+Space`) that searches apps, files, processes, ports, packages and settings |
-| **Files** | File manager with tabs, dual pane, drag and drop, previews, archives and checksums; Viewer for PDF, Word, Excel, PowerPoint, OpenDocument, images, video, audio, code, Markdown, CSV, fonts and archives, where finished downloads open; Trash; File Search; Storage Manager with SMART health, treemap, large and duplicate files |
+| **Files** | File manager with tabs, dual pane, drag and drop, previews, archives and checksums; PDF, Word, Excel, PowerPoint, OpenDocument, images, video, audio, code, Markdown, CSV, fonts and archives open in a tab, and so do finished downloads; Trash; File Search; Storage Manager with SMART health, treemap, large and duplicate files |
 | **Performance** | System Monitor with history charts; Processes with tree, open files, connections and signals; Hardware inventory |
 | **System** | Applications (APT, Flatpak, Snap, AppImage); Services and boot time; Startup programs and cron; Updates and firmware (fwupd); Date, time, language and keyboard; Users and automatic login; Printers (CUPS); Sound with per-app volume; Power profiles and battery health |
 | **Network** | Interfaces, Wi-Fi join and hotspot, Bluetooth pairing, data use per app, DNS and hosts, ports and connections; Diagnostics (ping, traceroute, DNS, speed test); Bluetooth |

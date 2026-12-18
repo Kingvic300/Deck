@@ -4,6 +4,8 @@ import { api, errorMessage, exportText } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { navigate } from "../../hooks/useRoute";
 import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
+import { FilterBar, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
 import type { Finding } from "../../types/system";
 
@@ -163,18 +165,24 @@ function AuthLog() {
   const [q, setQ] = useState("");
   if (error) return <Notice>{error}</Notice>;
   if (loading || data == null) return <Skeleton count={12} />;
-  const lines = data.split("\n").filter((l) => l && (!q || l.toLowerCase().includes(q.toLowerCase())));
+  const lines = data.split("\n").filter((l) => l);
+  const match = matcher(q);
+  const shown = lines.filter((l) => match(l));
   const bad = /fail|invalid|incorrect|denied/i;
   return (
     <div>
-      <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter (e.g. sudo, sshd, failure)" className="mb-3 h-8 w-80 rounded-lg border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
-      <pre className="selectable max-h-160 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-meta">
-        {lines.reverse().map((l, i) => (
+      <FilterBar>
+        <SearchField value={q} onChange={setQ} placeholder="Filter, e.g. sudo, sshd, failure" />
+        <ResultCount shown={shown.length} total={lines.length} noun="lines" className="ml-auto" />
+      </FilterBar>
+      {lines.length > 0 && !shown.length && <NoMatches query={q} noun="lines" onClear={() => setQ("")} />}
+      {shown.length > 0 && <pre className="selectable max-h-160 overflow-auto rounded-lg border border-line bg-surface p-3 font-mono text-meta">
+        {[...shown].reverse().map((l, i) => (
           <div key={i} className={bad.test(l) ? "text-warn" : "text-fg-2"}>
             {l}
           </div>
         ))}
-      </pre>
+      </pre>}
     </div>
   );
 }

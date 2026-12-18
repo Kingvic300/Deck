@@ -98,7 +98,7 @@ export default function Diagnostics() {
           <Select label="Tool" value={tool} onChange={setTool} options={[{ value: "ping", label: "Ping" }, { value: "traceroute", label: "Traceroute" }, { value: "dns", label: "DNS lookup" }]} />
           <input value={host} onChange={(e) => setHost(e.target.value)} placeholder="Host name or IP address" aria-label="Host" className="h-8 w-72 rounded-md border border-line-strong bg-raised px-2.5 font-mono focus-visible:border-accent focus-visible:outline-none" />
           {tool === "dns" && <Select label="Record type" value={record} onChange={setRecord} options={["A", "AAAA", "MX", "TXT", "NS", "CNAME", "SOA", "PTR"].map((r) => ({ value: r, label: r }))} />}
-          <Button variant="primary" disabled={running || !host.trim()}>
+          <Button type="submit" variant="primary" disabled={running || !host.trim()}>
             {running ? "Running…" : "Run"}
           </Button>
         </form>

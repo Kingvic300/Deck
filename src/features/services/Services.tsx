@@ -1,10 +1,11 @@
 import { useMemo, useState } from "react";
-import { Play, RotateCw, Search, Square, X } from "lucide-react";
+import { Play, RotateCw, Square, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Notice, PageHeader, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
-import { Select } from "../../components/Select";
+import { FilterBar, NoMatches, ResultCount, SearchField, Segmented } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { fmtDate } from "../../utils/format";
 import type { Service } from "../../types/system";
 
@@ -34,18 +35,20 @@ function ServiceList() {
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const list = useMemo(
-    () =>
-      (data ?? []).filter((s) => {
-        if (q && !s.unit.toLowerCase().includes(q.toLowerCase()) && !s.description.toLowerCase().includes(q.toLowerCase())) return false;
-        if (filter === "running") return s.sub === "running";
-        if (filter === "failed") return s.active === "failed";
-        if (filter === "enabled") return s.enabled === "enabled";
-        if (filter === "disabled") return s.enabled === "disabled";
-        return true;
-      }),
-    [data, q, filter],
-  );
+  // The counts on the choices follow the search, so each says what picking it would show.
+  const { list, counts } = useMemo(() => {
+    const match = matcher(q);
+    const found = (data ?? []).filter((s) => match(s.unit, s.description));
+    const is = {
+      all: () => true,
+      running: (s: Service) => s.sub === "running",
+      failed: (s: Service) => s.active === "failed",
+      enabled: (s: Service) => s.enabled === "enabled",
+      disabled: (s: Service) => s.enabled === "disabled",
+    };
+    const n = (k: keyof typeof is) => found.filter(is[k]).length;
+    return { list: found.filter(is[filter]), counts: { all: found.length, running: n("running"), failed: n("failed"), enabled: n("enabled"), disabled: n("disabled") } };
+  }, [data, q, filter]);
   const failed = (data ?? []).filter((s) => s.active === "failed").length;
 
   const act = (s: Service, verb: "start" | "stop" | "restart" | "enable" | "disable") => {
@@ -63,26 +66,23 @@ function ServiceList() {
   return (
     <div className="flex gap-4">
       <div className="min-w-0 flex-1">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <Select label="Service scope" value={user ? "user" : "system"} onChange={(v) => { setUser(v === "user"); setSel(null); }} options={[{ value: "system", label: "System services" }, { value: "user", label: "Your user services" }]} />
-          <label className="flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-            <Search className="size-3.5 text-fg-3" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter services" className="w-full bg-transparent focus-visible:outline-none" />
-          </label>
-          <Select
+        <FilterBar>
+          <Segmented label="Service scope" value={user ? "user" : "system"} onChange={(v) => { setUser(v === "user"); setSel(null); }} options={[{ value: "system", label: "System" }, { value: "user", label: "Your user" }]} />
+          <SearchField value={q} onChange={setQ} placeholder="Filter services" />
+          <Segmented
             label="Show"
             value={filter}
             onChange={setFilter}
             options={[
-              { value: "all", label: "All" },
-              { value: "running", label: "Running" },
-              { value: "failed", label: `Failed (${failed})` },
-              { value: "enabled", label: "Start at boot" },
-              { value: "disabled", label: "Disabled" },
+              { value: "all", label: "All", count: data ? counts.all : undefined },
+              { value: "running", label: "Running", count: data ? counts.running : undefined },
+              { value: "failed", label: "Failed", count: data ? counts.failed : undefined, tone: "bad" },
+              { value: "enabled", label: "Start at boot", count: data ? counts.enabled : undefined },
+              { value: "disabled", label: "Disabled", count: data ? counts.disabled : undefined },
             ]}
           />
-          <span className="text-fg-3">{loading ? "Loading…" : `${list.length} services`}</span>
-        </div>
+          {data && <ResultCount shown={list.length} total={data.length} noun="services" className="ml-auto" />}
+        </FilterBar>
         {failed > 0 && filter !== "failed" && (
           <div className="mb-3">
             <Notice tone="warn">
@@ -100,21 +100,30 @@ function ServiceList() {
         )}
         {error && <Notice tone="warn">{error}</Notice>}
         {loading && !data && <Skeleton count={12} />}
-        <table className="w-full">
+        {data && !list.length && <NoMatches query={q} noun="services" onClear={() => { setQ(""); setFilter("all"); }} />}
+        {list.length > 0 && <table className="w-full">
+          <thead className="text-meta text-fg-3">
+            <tr>
+              <th className="pb-1.5 pl-2 text-left font-normal">Service</th>
+              <th className="px-3 pb-1.5 text-left font-normal">Description</th>
+              <th className="pb-1.5 text-left font-normal">State</th>
+              <th className="pb-1.5 text-left font-normal">At boot</th>
+            </tr>
+          </thead>
           <tbody>
             {list.map((s) => (
               <tr key={s.unit} onClick={() => setSel(s)} className={cx("cursor-default border-t border-line-soft", sel?.unit === s.unit ? "bg-accent/14" : "hover:bg-hover")}>
-                <td className="py-1.5 pl-2 font-mono text-meta">{s.unit.replace(/\.service$/, "")}</td>
-                <td className="max-w-0 truncate px-3 text-fg-2">{s.description}</td>
-                <td className={cx("w-36 text-meta", stateTone(s))}>
+                <td className="max-w-80 truncate py-1.5 pl-2 font-mono text-meta" title={s.unit}>{s.unit.replace(/\.service$/, "")}</td>
+                <td className="w-full max-w-0 truncate px-3 text-fg-2" title={s.description}>{s.description}</td>
+                <td className={cx("min-w-36 text-meta whitespace-nowrap", stateTone(s))}>
                   {s.active}
                   {s.sub !== s.active && s.sub !== "dead" ? ` (${s.sub})` : ""}
                 </td>
-                <td className="w-24 pr-2 text-meta text-fg-3">{s.enabled ?? "—"}</td>
+                <td className="min-w-24 pr-2 text-meta text-fg-3">{s.enabled ?? "—"}</td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
       </div>
       {sel && <ServicePanel s={(data ?? []).find((x) => x.unit === sel.unit) ?? sel} busy={busy} onAct={act} onClose={() => setSel(null)} />}
     </div>

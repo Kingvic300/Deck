@@ -75,7 +75,7 @@ export default function DesktopSettings() {
           >
             <input value={keys} onChange={(e) => setKeys(e.target.value)} placeholder="<Primary><Alt>d" aria-label="Keys" className="h-8 w-48 rounded-md border border-line-strong bg-raised px-2 font-mono focus-visible:border-accent focus-visible:outline-none" />
             <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="Command, e.g. deck" aria-label="Command" className="h-8 min-w-64 flex-1 rounded-md border border-line-strong bg-raised px-2 font-mono focus-visible:border-accent focus-visible:outline-none" />
-            <Button variant="primary" disabled={!keys.trim() || !cmd.trim()}>
+            <Button type="submit" variant="primary" disabled={!keys.trim() || !cmd.trim()}>
               <Plus /> Add shortcut
             </Button>
           </form>

@@ -9,7 +9,7 @@ import { useRoute } from "../hooks/useRoute";
 import { UpdateBanner } from "../services/updater";
 import { useSettings } from "../stores/settings";
 import { api, isTauri } from "../services/api";
-import { openInViewer } from "../features/viewer/store";
+import { openInViewer } from "../features/file-manager/tabs";
 
 /** A crash in one module must not take down the whole app. */
 class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { error: Error | null }> {

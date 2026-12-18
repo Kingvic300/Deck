@@ -1,23 +1,31 @@
 import { useMemo, useState } from "react";
-import { Download, RefreshCw, Search, ShieldAlert } from "lucide-react";
+import { Download, RefreshCw, ShieldAlert } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, Notice, PageHeader, Readout, Skeleton } from "../../components/ui";
 import { ConfirmDialog } from "../../components/dialog";
 import { duration } from "../../utils/format";
+import { FilterBar, FilterChip, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import type { Update } from "../../types/system";
 
 export default function Updates() {
   const { data, error, loading, refresh } = usePoll(api.updates, { interval: null });
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
+  const [onlySecurity, setOnlySecurity] = useState(false);
   const [confirm, setConfirm] = useState<Update[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
 
   const updates = data?.updates ?? [];
   const key = (u: Update) => `${u.source}:${u.name}`;
-  const list = useMemo(() => updates.filter((u) => !q || u.name.toLowerCase().includes(q.toLowerCase())).sort((a, b) => Number(b.security) - Number(a.security) || a.name.localeCompare(b.name)), [updates, q]);
+  const match = useMemo(() => matcher(q), [q]);
+  const list = useMemo(() => updates.filter((u) => match(u.name, u.source) && (!onlySecurity || u.security)).sort((a, b) => Number(b.security) - Number(a.security) || a.name.localeCompare(b.name)), [updates, match, onlySecurity]);
+  const filtered = list.length !== updates.length;
+  const allShown = list.length > 0 && list.every((u) => sel.has(key(u)));
+  // What the main button installs: the ticked updates, else the ones the filters show.
+  const target = sel.size ? updates.filter((u) => sel.has(key(u))) : list;
   const security = updates.filter((u) => u.security).length;
   const age = data?.listsAgeSecs;
 
@@ -59,8 +67,8 @@ export default function Updates() {
             >
               <RefreshCw /> {busy === "refresh" ? "Checking…" : "Check for updates"}
             </Button>
-            <Button variant="primary" disabled={busy !== null || !updates.length} onClick={() => setConfirm(sel.size ? updates.filter((u) => sel.has(key(u))) : updates)}>
-              <Download /> {sel.size ? `Install ${sel.size} selected` : "Install all"}
+            <Button variant="primary" disabled={busy !== null || !target.length} onClick={() => setConfirm(target)}>
+              <Download /> {sel.size ? `Install ${target.length} selected` : filtered ? `Install ${target.length} shown` : "Install all"}
             </Button>
           </>
         }
@@ -77,24 +85,42 @@ export default function Updates() {
           <div className="mb-4 flex items-end gap-10">
             <Readout value={updates.length} unit="updates" label={age != null ? `package lists refreshed ${duration(age)} ago` : undefined} />
             <Readout value={security} unit="security" label={security ? "from security repositories" : "none marked as security"} tone={security ? "warn" : undefined} />
-            <label className="ml-auto flex h-8 w-64 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-              <Search className="size-3.5 text-fg-3" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter packages" className="w-full bg-transparent focus-visible:outline-none" />
-            </label>
           </div>
           {age != null && age > 86400 * 3 && (
             <div className="mb-3">
               <Notice>The package lists are {duration(age)} old, so this list may be incomplete. Use “Check for updates” to refresh them.</Notice>
             </div>
           )}
+          {updates.length > 0 && (
+            <FilterBar>
+              <SearchField value={q} onChange={setQ} placeholder="Filter packages" />
+              <FilterChip pressed={onlySecurity} onChange={setOnlySecurity}>
+                <ShieldAlert /> Security only
+              </FilterChip>
+              {sel.size > 0 && (
+                <Button variant="ghost" onClick={() => setSel(new Set())}>
+                  Clear selection
+                </Button>
+              )}
+              <ResultCount shown={list.length} total={updates.length} noun="updates" className="ml-auto" />
+            </FilterBar>
+          )}
           {updates.length === 0 ? (
             <Empty>Everything is up to date.</Empty>
+          ) : list.length === 0 ? (
+            <NoMatches query={q} noun="updates" onClear={() => { setQ(""); setOnlySecurity(false); }} />
           ) : (
             <table className="num w-full">
               <thead className="text-meta text-fg-3">
                 <tr>
                   <th className="w-8 pb-1 text-left font-normal">
-                    <input type="checkbox" aria-label="Select all" checked={sel.size === list.length && list.length > 0} onChange={(e) => setSel(new Set(e.target.checked ? list.map(key) : []))} />
+                    <input type="checkbox" aria-label="Select all shown"
+                      checked={allShown}
+                      onChange={() => {
+                        const n = new Set(sel);
+                        for (const u of list) allShown ? n.delete(key(u)) : n.add(key(u));
+                        setSel(n);
+                      }} />
                   </th>
                   <th className="text-left font-normal">Package</th>
                   <th className="text-left font-normal">Installed</th>

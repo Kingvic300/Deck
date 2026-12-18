@@ -38,7 +38,7 @@ export function Viewer({ path, name, compact, autoPlay, onOpen }: { path: string
 
   switch (v.kind) {
     case "image":
-      return <ImageView path={path} compact={compact} />;
+      return <ImageView key={path} path={path} compact={compact} />;
     case "video":
     case "audio":
       return <VideoPlayer path={path} name={name} audio={v.kind === "audio"} compact={compact} autoPlay={autoPlay} onOpen={onOpen} />;

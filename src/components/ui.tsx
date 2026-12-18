@@ -207,10 +207,11 @@ export function Empty({ children }: { children: ReactNode }) {
   return <p className="py-2 text-fg-3">{children}</p>;
 }
 
-export function Button({ children, onClick, variant = "default", disabled, title, className }: { children: ReactNode; onClick?: () => void; variant?: "default" | "primary" | "ghost"; disabled?: boolean; title?: string; className?: string }) {
+/** `type="submit"` is needed for a button that submits its form; the default never does. */
+export function Button({ children, onClick, variant = "default", type = "button", disabled, title, className }: { children: ReactNode; onClick?: () => void; variant?: "default" | "primary" | "ghost"; type?: "button" | "submit"; disabled?: boolean; title?: string; className?: string }) {
   return (
     <button
-      type="button"
+      type={type}
       title={title}
       disabled={disabled}
       onClick={onClick}

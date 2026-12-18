@@ -14,6 +14,7 @@ import { api, isTauri } from "../services/api";
 import { bytes, percent, ratio } from "../utils/format";
 import { cx, Kbd } from "./ui";
 import type { DesktopApp, Package as Pkg, ProcessRow, Rule, Socket } from "../types/system";
+import { openPath } from "../features/file-manager/tabs";
 
 type Item = { id: string; group: string; label: string; hint?: string; icon: LucideIcon; run: () => void; keywords?: string[]; confirm?: boolean };
 
@@ -159,9 +160,14 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
         return n < (prefix ? 50 : it.group === "Modules" || it.group === "Actions" ? 8 : 5);
       })
       .map(([it]) => it);
-    const fileItems: Item[] = files.map((f) => ({ id: `f:${f.path}`, group: f.dir ? "Folders" : "Files", label: f.name, hint: f.path.replace(cache.home ?? "", "~"), icon: f.dir ? Folder : File, run: () => api.open(f.path) }));
+    const fileItems: Item[] = files.map((f) => ({ id: `f:${f.path}`, group: f.dir ? "Folders" : "Files", label: f.name, hint: f.path.replace(cache.home ?? "", "~"), icon: f.dir ? Folder : File, run: () => openPath(f.path, f.dir) }));
     const all = [...readings, ...capped, ...(prefix === "/" || !prefix ? fileItems : [])];
-    return all.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
+    // With something typed, readings follow the matches, so Enter opens the module that was named.
+    const rank = (g: string) => (g === "Readings" ? GROUP_ORDER.indexOf("Modules") + 0.5 : GROUP_ORDER.indexOf(g));
+    // A module whose name starts with the query beats actions that only mention it.
+    const named = (it: Item) => it.group === "Modules" && it.label.toLowerCase().startsWith(q);
+    const lead = all.some(named);
+    return all.sort((a, b) => (lead ? Number(b.group === "Modules") - Number(a.group === "Modules") : 0) || rank(a.group) - rank(b.group));
   }, [items, q, prefix, files, m]);
 
   useEffect(() => {

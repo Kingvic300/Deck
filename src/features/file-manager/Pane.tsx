@@ -2,13 +2,16 @@
 // two of these (dual pane) per tab.
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as RMouseEvent } from "react";
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Archive, ChevronRight, ClipboardPaste, Copy, Eye, EyeOff, FilePlus, FolderInput, FolderOpen, FolderPlus, Info,
+  ArrowLeft, ArrowRight, ArrowUp, Archive, ChevronRight, ClipboardPaste, Copy, ExternalLink, Eye, EyeOff, FilePlus, FolderInput, FolderOpen, FolderPlus, Info,
   LayoutGrid, List, PackageOpen, Pencil, RefreshCw, Scissors, Trash2, X, Disc,
 } from "lucide-react";
 import { BatchRename } from "./BatchRename";
 import { api, errorMessage } from "../../services/api";
 import { useSettings } from "../../stores/settings";
 import { cx, Skeleton } from "../../components/ui";
+import { NoMatches, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
+import { openFile } from "./tabs";
 import { ConfirmDialog, PromptDialog } from "../../components/dialog";
 import { bytes, fmtDate } from "../../utils/format";
 import type { FileEntry, Listing } from "../../types/system";
@@ -127,6 +130,7 @@ export function Pane({
     setBack((b) => b.slice(0, -1));
     setForward((f) => [path, ...f]);
     setSelected(new Set());
+    setFilter("");
     pathRef.current = prev;
     setPath(prev);
   };
@@ -136,14 +140,15 @@ export function Pane({
     setForward((f) => f.slice(1));
     setBack((b) => [...b, path]);
     setSelected(new Set());
+    setFilter("");
     pathRef.current = next;
     setPath(next);
   };
   const goUp = () => listing?.parent && go(listing.parent);
 
   const entries = useMemo(() => {
-    const q = filter.trim().toLowerCase();
-    return (listing?.entries ?? []).filter((e) => !q || e.name.toLowerCase().includes(q)).sort((a, b) => compare(a, b, sort.key, sort.dir));
+    const match = matcher(filter);
+    return (listing?.entries ?? []).filter((e) => match(e.name)).sort((a, b) => compare(a, b, sort.key, sort.dir));
   }, [listing, filter, sort]);
 
   const selectedEntries = entries.filter((e) => selected.has(e.path));
@@ -164,7 +169,7 @@ export function Pane({
     if (isDirLike(e)) {
       if (!e.readable) return setError(`You don’t have permission to open “${e.name}”.`);
       go(e.path);
-    } else run(() => api.open(e.path));
+    } else openFile(e.path).catch((x) => setError(errorMessage(x)));
   };
 
   const copy = (cut: boolean) => {
@@ -223,7 +228,8 @@ export function Pane({
     const many = selected.has(entry.path) && selected.size > 1;
     const paths = many ? [...selected] : [entry.path];
     return [
-      { label: isDirLike(entry) ? "Open" : "Open with default app", icon: FolderOpen, run: () => open(entry), hidden: many },
+      { label: "Open", icon: FolderOpen, run: () => open(entry), hidden: many, shortcut: "Enter" },
+      { label: "Open with default app", icon: ExternalLink, run: () => run(() => api.open(entry.path)), hidden: many || isDirLike(entry) },
       { label: "Rename…", icon: Pencil, run: () => setDialog({ kind: "rename", entry }), hidden: many, shortcut: "F2" },
       { label: `Rename ${selected.size} items…`, icon: Pencil, run: () => setDialog({ kind: "batch-rename", paths }), hidden: !many || !listing?.writable, shortcut: "F2" },
       { label: "Mount disk image", icon: Disc, run: () => run(() => api.imageMount(entry.path).then((dir) => go(dir)), `Mounted “${entry.name}” (read-only).`), hidden: many || !/\.(iso|img)$/i.test(entry.name) },
@@ -348,14 +354,7 @@ export function Pane({
             );
           })}
         </nav>
-        <label className="flex h-7 w-40 items-center gap-1.5 rounded-lg border border-line bg-surface px-2 focus-within:border-accent">
-          <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter" className="w-full bg-transparent placeholder:text-fg-3 focus-visible:outline-none" />
-          {filter && (
-            <button type="button" aria-label="Clear filter" onClick={() => setFilter("")} className="text-fg-3 hover:text-fg">
-              <X className="size-3.5" />
-            </button>
-          )}
-        </label>
+        <SearchField value={filter} onChange={setFilter} placeholder="Filter this folder" size="sm" hotkey={focused} className="w-48" />
         <Tool label={showHidden ? "Hide hidden files (Ctrl H)" : "Show hidden files (Ctrl H)"} pressed={showHidden} onClick={() => set("filesShowHidden", !showHidden)}>
           {showHidden ? <Eye /> : <EyeOff />}
         </Tool>
@@ -461,9 +460,14 @@ export function Pane({
               })}
             </ul>
           )}
-          {listing && !entries.length && !loading && (
+          {listing && listing.entries.length > 0 && !entries.length && (
+            <div className="px-4">
+              <NoMatches query={filter} noun="items here" onClear={() => setFilter("")} />
+            </div>
+          )}
+          {listing && !listing.entries.length && !loading && (
             <p className="px-4 py-6 text-fg-3" data-bg="1">
-              {filter ? `Nothing here matches “${filter}”.` : listing.hiddenCount ? `Only hidden files here (${listing.hiddenCount}). Press Ctrl H to show them.` : "This folder is empty."}
+              {listing.hiddenCount ? `Only hidden files here (${listing.hiddenCount}). Press Ctrl H to show them.` : "This folder is empty."}
             </p>
           )}
         </div>
@@ -473,7 +477,7 @@ export function Pane({
       {/* Status bar */}
       <div className="num flex h-8 shrink-0 items-center gap-3 border-t border-line px-4 text-meta text-fg-3">
         <span>
-          {entries.length} items
+          {filter.trim() && listing ? `${entries.length} of ${listing.entries.length}` : entries.length} {entries.length === 1 && !filter.trim() ? "item" : "items"}
           {selected.size > 0 && ` · ${selected.size} selected`}
           {selectedEntries.length > 0 && selectedEntries.every((e) => e.kind === "file") && ` (${bytes(selectedEntries.reduce((s, e) => s + e.size, 0))})`}
         </span>

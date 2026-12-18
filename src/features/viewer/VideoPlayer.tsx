@@ -1,14 +1,17 @@
 // Deck's video and audio player. The browser engine decodes; the controls are Deck's own:
 // a seek bar with hover time and buffered range, volume, speed, loop, frame stepping when
 // paused, fullscreen, and keyboard shortcuts (Space or K, J and L, arrows, M, F, comma, period).
-// Space works page-wide, not only while the player has focus. Long videos (2 min or more) and
-// long audio (10 min or more) resume where you stopped. In the Viewer page, Previous and Next
+// The arrows skip 10 seconds. They and Space work page-wide, not only while the player has focus. Long videos (2 min or more) and
+// long audio (10 min or more) resume where you stopped. Volume goes to 200%: past 100% the sound
+// is amplified in the page, with a limiter so loud peaks don't clip. In a file tab, Previous and Next
 // (or P and N) move through the other videos, or audio files, in the same folder.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize, Minimize, Music2, Pause, Play, Repeat, SkipBack, SkipForward, StepBack, StepForward, Volume1, Volume2, VolumeX } from "lucide-react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { ChevronsLeft, ChevronsRight, Maximize, Minimize, Music2, Pause, Play, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { api, errorMessage, MEDIA } from "../../services/api";
 import { cx } from "../../components/ui";
 
+/** Seconds skipped by the arrow keys, J and L, and the two skip buttons. */
+const SKIP = 10;
 const SPEEDS = [0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2];
 
 export function clock(t: number) {
@@ -19,9 +22,39 @@ export function clock(t: number) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-// Volume and speed carry over between files in a session.
-let lastVolume = 1;
+/** 1 is the file's own level; above it the sound is amplified. */
+const MAX_VOLUME = 2;
+const clampVolume = (v: number) => Math.min(MAX_VOLUME, Math.max(0, Math.round(v * 100) / 100));
+
+// Volume carries over between files and, through localStorage, between sessions.
+const VOLUME_KEY = "deck:volume";
+const storedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
+let lastVolume = Number.isFinite(storedVolume) ? clampVolume(storedVolume) : 1;
 let lastMuted = false;
+
+/**
+ * Amplifies a media element past 100%. The element's own volume stops at 1, so its sound goes
+ * through a gain and then a limiter. An element can be connected only once, and from then on it
+ * is heard only through this graph, so it is built the first time a boost is asked for.
+ */
+function createBoost(el: HTMLMediaElement) {
+  const ctx = new AudioContext();
+  const gain = ctx.createGain();
+  const limiter = ctx.createDynamicsCompressor();
+  limiter.threshold.value = -2;
+  limiter.knee.value = 0;
+  limiter.ratio.value = 20;
+  limiter.attack.value = 0.002;
+  limiter.release.value = 0.15;
+  ctx.createMediaElementSource(el).connect(gain).connect(limiter).connect(ctx.destination);
+  return {
+    set(v: number) {
+      gain.gain.value = v;
+      if (ctx.state === "suspended") ctx.resume().catch(() => {});
+    },
+    close: () => void ctx.close().catch(() => {}),
+  };
+}
 // Set when Previous/Next opens a file, so it starts playing like the one before it.
 let playNextOnLoad = false;
 
@@ -70,6 +103,12 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   const [full, setFull] = useState(false);
   const [idle, setIdle] = useState(false);
   const idleTimer = useRef<number | undefined>(undefined);
+  const [jump, setJump] = useState<{ dir: 1 | -1; total: number } | null>(null);
+  const jumpTimer = useRef<number | undefined>(undefined);
+  const boost = useRef<ReturnType<typeof createBoost> | null>(null);
+  const [boostFailed, setBoostFailed] = useState(false);
+  const [showVolume, setShowVolume] = useState(false);
+  const volumeTimer = useRef<number | undefined>(undefined);
   const scrubbing = useRef(false);
   const [src, setSrc] = useState<string | null>(null);
   const [resumed, setResumed] = useState<number | null>(null);
@@ -144,11 +183,41 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   useEffect(() => {
     const v = media.current;
     if (!v) return;
-    v.volume = volume;
+    v.volume = Math.min(1, volume);
     v.muted = muted;
+    if (volume > 1 && !boost.current && src) {
+      try {
+        boost.current = createBoost(v);
+      } catch {
+        setBoostFailed(true);
+      }
+    }
+    boost.current?.set(Math.max(1, volume));
     lastVolume = volume;
     lastMuted = muted;
-  }, [volume, muted]);
+    localStorage.setItem(VOLUME_KEY, String(volume));
+  }, [volume, muted, src]);
+  // Each file gets its own media element, so its boost ends with it.
+  useEffect(
+    () => () => {
+      boost.current?.close();
+      boost.current = null;
+    },
+    [path],
+  );
+  const max = boostFailed ? 1 : MAX_VOLUME;
+  /** Changes the volume from the keys or the wheel, and shows the new level over the picture. */
+  const nudge = useCallback(
+    (by: number) => {
+      setVolume((x) => Math.min(max, clampVolume(x + by)));
+      setMuted(false);
+      setShowVolume(true);
+      window.clearTimeout(volumeTimer.current);
+      volumeTimer.current = window.setTimeout(() => setShowVolume(false), 1000);
+    },
+    [max],
+  );
+  useEffect(() => () => window.clearTimeout(volumeTimer.current), []);
   useEffect(() => {
     if (media.current) media.current.playbackRate = speed;
   }, [speed]);
@@ -163,6 +232,21 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     const v = media.current;
     if (v && Number.isFinite(v.duration)) v.currentTime = Math.min(v.duration, Math.max(0, t));
   }, []);
+  // Jump by SKIP seconds. Reads the element's own clock, not the last timeupdate, so quick
+  // repeated presses add up; the badge shows the running total while they do.
+  const skip = useCallback(
+    (dir: 1 | -1) => {
+      const v = media.current;
+      if (!v || !Number.isFinite(v.duration)) return;
+      seek(v.currentTime + dir * SKIP);
+      setTime(v.currentTime);
+      setJump((j) => ({ dir, total: (j?.dir === dir ? j.total : 0) + SKIP }));
+      window.clearTimeout(jumpTimer.current);
+      jumpTimer.current = window.setTimeout(() => setJump(null), 800);
+    },
+    [seek],
+  );
+  useEffect(() => () => window.clearTimeout(jumpTimer.current), []);
   const fullscreen = useCallback(() => {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else shell.current?.requestFullscreen().catch(() => {});
@@ -179,12 +263,10 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     const k = e.key.toLowerCase();
     const handled = true;
     if (k === " " || k === "k") toggle();
-    else if (k === "arrowleft") seek(v.currentTime - 5);
-    else if (k === "arrowright") seek(v.currentTime + 5);
-    else if (k === "j") seek(v.currentTime - 10);
-    else if (k === "l") seek(v.currentTime + 10);
-    else if (k === "arrowup") setVolume((x) => Math.min(1, x + 0.1));
-    else if (k === "arrowdown") setVolume((x) => Math.max(0, x - 0.1));
+    else if (k === "arrowleft" || k === "j") skip(-1);
+    else if (k === "arrowright" || k === "l") skip(1);
+    else if (k === "arrowup") nudge(0.05);
+    else if (k === "arrowdown") nudge(-0.05);
     else if (k === "m") setMuted((m) => !m);
     else if (k === "f" && !audio) fullscreen();
     else if ((k === "," || k === ".") && v.paused) seek(v.currentTime + (k === "," ? -1 : 1) / 30);
@@ -205,21 +287,24 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     if (src && !compact) shell.current?.focus({ preventScroll: true });
   }, [src, compact]);
 
-  // Space plays and pauses even when focus is elsewhere on the page (a toolbar button, or
-  // nothing). Text fields keep their Space; keys inside the player go through onKey instead.
+  // Space plays and pauses, and the left and right arrows skip, even when focus is elsewhere on
+  // the page (a toolbar button, or nothing). Text fields keep these keys; keys inside the player
+  // go through onKey instead.
   useEffect(() => {
     if (compact) return;
-    const onSpace = (e: KeyboardEvent) => {
-      if (e.key !== " " || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+    const onPageKey = (e: KeyboardEvent) => {
+      const arrow = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : null;
+      if ((!arrow && e.key !== " ") || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || (e.repeat && !arrow)) return;
       const t = e.target as HTMLElement | null;
       if (shell.current?.contains(t)) return;
       if (t?.closest?.("input, textarea, select, [contenteditable=''], [contenteditable='true']")) return;
       e.preventDefault();
-      toggle();
+      if (arrow) skip(arrow);
+      else toggle();
     };
-    window.addEventListener("keydown", onSpace);
-    return () => window.removeEventListener("keydown", onSpace);
-  }, [compact, toggle]);
+    window.addEventListener("keydown", onPageKey);
+    return () => window.removeEventListener("keydown", onPageKey);
+  }, [compact, toggle, skip]);
 
   const fromPointer = (clientX: number) => {
     const r = bar.current!.getBoundingClientRect();
@@ -263,9 +348,15 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         loop={loop}
         preload="metadata"
         playsInline
+        // The boost reads the sound, which the browser allows only for a CORS-approved source.
+        crossOrigin="anonymous"
+        onWheel={compact ? undefined : (e) => e.deltaY && nudge(e.deltaY < 0 ? 0.05 : -0.05)}
         onClick={audio ? undefined : toggle}
         onDoubleClick={audio ? undefined : fullscreen}
-        onPlay={() => setPlaying(true)}
+        onPlay={() => {
+          setPlaying(true);
+          boost.current?.set(Math.max(1, volume));
+        }}
         onPause={(e) => {
           setPlaying(false);
           saveResume(path, e.currentTarget.currentTime, e.currentTarget.duration, audio);
@@ -286,7 +377,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           const v = e.currentTarget;
           setDuration(v.duration);
           if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-          v.volume = volume;
+          v.volume = Math.min(1, volume);
           v.muted = muted;
           v.playbackRate = speed;
           const r = loadResume()[path];
@@ -317,6 +408,21 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           >
             Start over
           </button>
+        </div>
+      )}
+      {showVolume && !error && (
+        <div role="status" className={cx("num pointer-events-none absolute top-4 right-4 z-10 rounded-md px-3 py-1.5 text-title font-medium", audio ? "border border-line bg-raised text-fg" : "bg-black/70 text-white")}>
+          Volume {Math.round(volume * 100)}%
+        </div>
+      )}
+      {jump && !error && (
+        <div
+          role="status"
+          className={cx("num pointer-events-none absolute top-1/2 z-10 flex -translate-y-1/2 items-center gap-2 rounded-full px-4 py-2 text-body font-medium", jump.dir < 0 ? "left-[12%]" : "right-[12%]", audio ? "border border-line bg-raised text-fg" : "bg-black/70 text-white")}
+        >
+          {jump.dir < 0 && <ChevronsLeft className="size-4" />}
+          {jump.total} seconds
+          {jump.dir > 0 && <ChevronsRight className="size-4" />}
         </div>
       )}
       {!playing && !error && !audio && duration > 0 && (
@@ -371,38 +477,34 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           </Btn>
           {onOpen && siblings.length > 1 && (
             <Btn label={prevFile ? `Previous: ${prevFile.split("/").pop()} (P)` : "No previous file"} onClick={() => go(prevFile)} dark={!audio} disabled={!prevFile}>
-              <StepBack />
+              <SkipBack />
             </Btn>
           )}
           {onOpen && siblings.length > 1 && (
             <Btn label={nextFile ? `Next: ${nextFile.split("/").pop()} (N)` : "No next file"} onClick={() => go(nextFile)} dark={!audio} disabled={!nextFile}>
-              <StepForward />
+              <SkipForward />
             </Btn>
           )}
-          <Btn label="Back 10 seconds (J)" onClick={() => seek(time - 10)} dark={!audio}>
-            <SkipBack />
+          <Btn label="Back 10 seconds (←)" onClick={() => skip(-1)} dark={!audio}>
+            <SkipIcon dir={-1} />
           </Btn>
-          <Btn label="Forward 10 seconds (L)" onClick={() => seek(time + 10)} dark={!audio}>
-            <SkipForward />
+          <Btn label="Forward 10 seconds (→)" onClick={() => skip(1)} dark={!audio}>
+            <SkipIcon dir={1} />
           </Btn>
-          <div className="group/vol flex items-center">
-            <Btn label={muted ? "Unmute (M)" : "Mute (M)"} onClick={() => setMuted((m) => !m)} dark={!audio}>
-              <VolumeIcon />
-            </Btn>
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.02}
-              value={muted ? 0 : volume}
-              aria-label="Volume"
-              onChange={(e) => {
-                setVolume(Number(e.target.value));
-                setMuted(false);
-              }}
-              className="w-0 opacity-0 transition-all duration-150 group-hover/vol:w-20 group-hover/vol:opacity-100 focus-visible:w-20 focus-visible:opacity-100"
-            />
-          </div>
+          <Btn label={muted ? "Unmute (M)" : "Mute (M)"} onClick={() => setMuted((m) => !m)} dark={!audio}>
+            <VolumeIcon />
+          </Btn>
+          <VolumeSlider
+            value={volume}
+            muted={muted}
+            max={max}
+            dark={!audio}
+            onChange={(v) => {
+              setVolume(v);
+              setMuted(false);
+            }}
+            onWheel={nudge}
+          />
           <span className={cx("num ml-2 font-mono text-meta", audio ? "text-fg-2" : "text-white/85")}>
             {clock(time)} <span className={audio ? "text-fg-3" : "text-white/50"}>/ {clock(duration)}</span>
           </span>
@@ -423,6 +525,62 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * A rising wedge that fills as it gets louder, with a mark at 100% and the amplified part past
+ * it in the warning color. The real control is a range input laid over the drawing.
+ */
+function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: number; muted: boolean; max: number; dark: boolean; onChange: (v: number) => void; onWheel: (by: number) => void }) {
+  const W = 96;
+  const H = 18;
+  const x = ((muted ? 0 : value) / max) * W;
+  const full = W / max;
+  const id = useId();
+  return (
+    <div className="flex items-center gap-2" onWheel={(e) => e.deltaY && onWheel(e.deltaY < 0 ? 0.05 : -0.05)} title="Volume (↑ ↓, or scroll)">
+      <div className="relative rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent" style={{ width: W, height: H }}>
+        <svg width={W} height={H} aria-hidden>
+          <clipPath id={id}>
+            <path d={`M0 ${H} L${W} 0 V${H} Z`} />
+          </clipPath>
+          <g clipPath={`url(#${id})`}>
+            <rect width={W} height={H} className={dark ? "fill-white/25" : "fill-line-strong"} />
+            <rect width={Math.min(x, full)} height={H} className="fill-accent" />
+            {x > full && <rect x={full} width={x - full} height={H} className="fill-warn" />}
+            {max > 1 && <rect x={full - 0.5} width={1} height={H} className={dark ? "fill-black/70" : "fill-bg"} />}
+          </g>
+        </svg>
+        <input
+          type="range"
+          min={0}
+          max={max}
+          step={0.01}
+          value={muted ? 0 : value}
+          aria-label="Volume"
+          aria-valuetext={muted ? "Muted" : `${Math.round(value * 100)}%`}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            // Settle on exactly 100% when passing close to it.
+            onChange(Math.abs(v - 1) < 0.04 ? 1 : v);
+          }}
+          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+        />
+      </div>
+      <span className={cx("num w-9 font-mono text-meta", !muted && value > 1 ? "text-warn" : dark ? "text-white/85" : "text-fg-2")}>{Math.round((muted ? 0 : value) * 100)}%</span>
+    </div>
+  );
+}
+
+/** A circular arrow with the number of seconds inside it. */
+function SkipIcon({ dir }: { dir: 1 | -1 }) {
+  const Arrow = dir < 0 ? RotateCcw : RotateCw;
+  return (
+    <span className="relative grid place-items-center" aria-hidden>
+      <Arrow className="size-6" strokeWidth={1.5} />
+      <span className="num absolute text-[8px] leading-none font-bold">{SKIP}</span>
+    </span>
   );
 }
 

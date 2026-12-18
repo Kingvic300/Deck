@@ -7,7 +7,7 @@ import { api, assetUrl, MEDIA } from "../../services/api";
 import { bytes } from "../../utils/format";
 import type { FileEntry } from "../../types/system";
 import { Viewer } from "../viewer/Viewer";
-import { openInViewer } from "../viewer/store";
+import { openInViewer } from "./tabs";
 import { drawThumbnail } from "../viewer/thumbs";
 import { cx } from "../../components/ui";
 
@@ -105,7 +105,7 @@ export function QuickLook({ entries, start, onClose }: { entries: FileEntry[]; s
             {bytes(f.size)} · {i + 1} of {files.length}
           </span>
           <button type="button" onClick={() => { openInViewer(f.path); onClose(); }} className="ml-auto flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta text-fg-2 hover:bg-hover hover:text-fg">
-            <Maximize2 className="size-3.5" /> Open in Viewer
+            <Maximize2 className="size-3.5" /> Open in a tab
           </button>
           <button type="button" onClick={() => api.open(f.path)} className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-meta text-fg-2 hover:bg-hover hover:text-fg">
             <ExternalLink className="size-3.5" /> Default app

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import { readableAccent } from "../utils/color";
 import { api, isTauri, type Settings } from "../services/api";
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -42,7 +43,9 @@ function applyTheme(theme: Settings["theme"], accent: string) {
   const root = document.documentElement;
   root.dataset.theme = dark ? "dark" : "light";
   root.style.colorScheme = dark ? "dark" : "light";
-  root.style.setProperty("--accent", accent);
+  const readable = readableAccent(accent, dark ? "#1c1c1e" : "#f3f3f4", dark);
+  root.style.setProperty("--accent", readable.accent);
+  root.style.setProperty("--on-accent", readable.ink);
 }
 
 export function SettingsProvider({ children }: { children: ReactNode }) {

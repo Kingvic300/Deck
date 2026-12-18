@@ -1,11 +1,14 @@
 import { useMemo, useState } from "react";
-import { Copy, FolderOpen, KeyRound, Search, X } from "lucide-react";
+import { Copy, FolderOpen, KeyRound, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
+import { FilterBar, FilterChip, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
 import { fmtDate, timeAgo } from "../../utils/format";
 import type { Repo } from "../../types/system";
+import { showInFiles } from "../file-manager/tabs";
 
 type Tab = "repos" | "ssh" | "config";
 
@@ -27,21 +30,20 @@ function Repos() {
   const [q, setQ] = useState("");
   const [dirty, setDirty] = useState(false);
   const [sel, setSel] = useState<Repo | null>(null);
-  const list = useMemo(() => (data ?? []).filter((r) => (!q || r.name.toLowerCase().includes(q.toLowerCase()) || r.path.toLowerCase().includes(q.toLowerCase())) && (!dirty || r.changes || r.ahead || r.behind)), [data, q, dirty]);
+  const match = useMemo(() => matcher(q), [q]);
+  const list = useMemo(() => (data ?? []).filter((r) => match(r.name, r.path, r.branch) && (!dirty || r.changes || r.ahead || r.behind)), [data, match, dirty]);
   if (error) return <Notice tone="warn">{error}</Notice>;
   return (
     <div className="flex gap-4">
       <div className="min-w-0 flex-1">
-        <div className="mb-3 flex items-center gap-2">
-          <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-            <Search className="size-3.5 text-fg-3" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter repositories" className="w-full bg-transparent focus-visible:outline-none" />
-          </label>
-          <Button variant={dirty ? "primary" : "default"} onClick={() => setDirty((d) => !d)}>
+        <FilterBar>
+          <SearchField value={q} onChange={setQ} placeholder="Filter by name, folder or branch" />
+          <FilterChip pressed={dirty} onChange={setDirty}>
             Needs attention
-          </Button>
-          <span className="text-fg-3">{loading ? "Scanning your home folder…" : `${list.length} repositories`}</span>
-        </div>
+          </FilterChip>
+          {loading ? <span className="ml-auto text-meta text-fg-3">Scanning your home folder…</span> : <ResultCount shown={list.length} total={data?.length ?? 0} noun="repositories" className="ml-auto" />}
+        </FilterBar>
+        {data && data.length > 0 && !list.length && <NoMatches query={q} noun="repositories" onClear={() => { setQ(""); setDirty(false); }} />}
         {loading && !data && <Skeleton count={10} label="Looking for Git repositories in your home folder" />}
         <table className="w-full">
           <tbody>
@@ -78,7 +80,7 @@ function RepoPanel({ r, onClose }: { r: Repo; onClose: () => void }) {
           <h2 className="text-title font-semibold">{r.name}</h2>
           <p className="truncate font-mono text-meta text-fg-3">{r.remote ?? "no remote"}</p>
         </div>
-        <button type="button" title="Open folder" aria-label="Open folder" onClick={() => api.open(r.path)} className="text-fg-3 hover:text-fg">
+        <button type="button" title="Open folder" aria-label="Open folder" onClick={() => showInFiles(r.path)} className="text-fg-3 hover:text-fg">
           <FolderOpen className="size-4" />
         </button>
         <button type="button" aria-label="Close" onClick={onClose} className="text-fg-3 hover:text-fg">
@@ -166,7 +168,7 @@ function Ssh() {
               Passphrase (recommended)
               <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} className="mt-1 block h-8 w-48 rounded-md border border-line-strong bg-surface px-2 text-body text-fg" />
             </label>
-            <Button variant="primary">Create Ed25519 key</Button>
+            <Button type="submit" variant="primary">Create Ed25519 key</Button>
           </form>
         )}
         {keys.length === 0 ? (

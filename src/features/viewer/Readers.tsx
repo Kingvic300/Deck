@@ -9,7 +9,7 @@ import { api, assetUrl } from "../../services/api";
 import { bytes } from "../../utils/format";
 import { cx } from "../../components/ui";
 import type { ArchiveEntry, DocBlock, Run, SheetData, SlideData } from "../../types/system";
-import { dirName, openInViewer } from "./store";
+import { dirName, openInViewer } from "../file-manager/tabs";
 import { Tool } from "./ImageView";
 
 // ---------------------------------------------------------------------------------------------

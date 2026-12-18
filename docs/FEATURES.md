@@ -38,16 +38,18 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Browse, breadcrumbs, history, places, devices with free space | Verified | |
 | Tabs, dual pane, drag and drop (Ctrl to copy) | Implemented | |
 | Create, rename, copy, cut, paste, move to Trash | Tested | Never overwrites; "(copy)" suffix |
-| Properties, permissions, owner, inode; compact preview of any file with the Viewer | Verified | |
-| Grid thumbnails (images; video frames and PDF first pages drawn by Deck), Space quick look with the Viewer | Implemented | No ffmpeg or poppler; thumbnails cached in ~/.cache/deck/thumbnails |
+| Properties, permissions, owner, inode; compact preview of any file | Verified | |
+| Grid thumbnails (images; video frames and PDF first pages drawn by Deck), Space quick look | Implemented | No ffmpeg or poppler; thumbnails cached in ~/.cache/deck/thumbnails |
 | Viewer: PDF (pdf.js, selectable text, zoom, page jump) | Verified | Fonts, character maps and image decoders bundled |
 | Viewer: Word .docx and OpenDocument .odt (headings, bold/italic/underline, lists, tables, images) | Tested | Parsed in Rust; unit tests plus real documents |
 | Viewer: Excel .xlsx/.xls/.xlsb, .ods, CSV and TSV (sheet tabs, first 1,000 rows) | Tested | calamine; own CSV parser |
 | Viewer: PowerPoint .pptx and .odp (titles and text outline per slide) | Tested | Layout, shapes and pictures are not drawn |
 | Viewer: images (zoom, pan, rotate, transparency), video and audio (Deck's own player controls) | Verified | Media streams from a built-in server on 127.0.0.1 with byte ranges, because WebKitGTK can't play asset:// URLs |
 | Viewer: code with syntax highlighting, Markdown rendered and sanitized, fonts, archive listings, hex dump with built-in file type detection | Tested | .tar.xz/.zst/.bz2 decompressed in-process (liblzma compiled in, ruzstd, bzip2-rs) |
+| Files open in a file manager tab: documents, PDFs, images, video, audio, code, Markdown, fonts and archives; packages, disk images and formats Deck can't read go to their default app | Implemented | Opened from the file manager, search, the Command Center, recent files, downloads and "Open with Deck" |
+| Viewer player: volume to 200% with a limiter, wheel and arrow keys; left and right arrows skip 10 seconds | Implemented | Past 100% the sound is amplified with Web Audio |
 | Viewer player: Space plays and pauses anywhere on the page, resume where you stopped (videos 2 min+, audio 10 min+), previous and next file in the folder | Implemented | |
-| Downloads watcher: finished downloads open in the Viewer, notify, or nothing | Verified | Ignores .part/.crdownload until the download completes |
+| Downloads watcher: finished downloads open in a file manager tab, notify, or nothing | Verified | Ignores .part/.crdownload until the download completes |
 | Keep running in the background (autostart hidden, close hides) and "Open with Deck" for common file types | Implemented | Desktop entry declares MIME types without becoming the default |
 | Checksums MD5, SHA-256, SHA-512 | Tested | |
 | Archives: create and extract zip, tar, tar.gz | Tested | Path traversal refused by the zip and tar crates |

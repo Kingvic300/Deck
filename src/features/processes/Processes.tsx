@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, ChevronRight, ListTree, Pause, Play, Search, Skull, Square, User, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ListTree, Pause, Play, Skull, Square, User, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useEnvironment } from "../../stores/environment";
 import { useMetrics } from "../../stores/metrics";
 import { Button, cx, Notice, Skeleton } from "../../components/ui";
+import { FilterChip, NoMatches, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { ConfirmDialog } from "../../components/dialog";
 import { Select } from "../../components/Select";
 import { bytes, duration, percent, rate } from "../../utils/format";
@@ -51,8 +53,9 @@ export default function Processes() {
 
   const visible = useMemo(() => {
     const q = query.trim().toLowerCase();
+    const text = matcher(q);
     const me = env?.username;
-    const match = (p: ProcessRow) => (!q || p.name.toLowerCase().includes(q) || p.command.toLowerCase().includes(q) || String(p.pid) === q) && (!mine || p.user === me);
+    const match = (p: ProcessRow) => (text(p.name, p.command) || String(p.pid) === q) && (!mine || p.user === me);
     const cmp = (a: ProcessRow, b: ProcessRow) => {
       const k = sort.key;
       const r = typeof a[k] === "string" ? String(a[k]).localeCompare(String(b[k])) : (a[k] as number) - (b[k] as number);
@@ -97,18 +100,15 @@ export default function Processes() {
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
-          <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-            <Search className="size-3.5 text-fg-3" />
-            <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, command or PID" className="w-full bg-transparent focus-visible:outline-none" />
-          </label>
-          <Button variant={mine ? "primary" : "default"} onClick={() => setMine((m) => !m)}>
+          <SearchField value={query} onChange={setQuery} placeholder="Filter by name, command or PID" />
+          <FilterChip pressed={mine} onChange={setMine}>
             <User /> My processes
-          </Button>
-          <Button variant={tree ? "primary" : "default"} onClick={() => setTree((t) => !t)}>
+          </FilterChip>
+          <FilterChip pressed={tree} onChange={setTree}>
             <ListTree /> Tree
-          </Button>
+          </FilterChip>
           <span className="num ml-auto text-meta text-fg-3">
-            {visible.length} of {rows.length} processes · {percent(totalCpu / ncpu)} CPU in total
+            {visible.length === rows.length ? rows.length : `${visible.length} of ${rows.length}`} processes · {percent(totalCpu / ncpu)} CPU in total
           </span>
         </div>
         {error && (
@@ -185,6 +185,11 @@ export default function Processes() {
               ))}
             </tbody>
           </table>
+          {data && !visible.length && (
+            <div className="px-4">
+              <NoMatches query={query} noun="processes" onClear={() => { setQuery(""); setMine(false); }} />
+            </div>
+          )}
         </div>
       </div>
 

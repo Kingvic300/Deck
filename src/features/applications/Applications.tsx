@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Play, Search, Trash2, X } from "lucide-react";
+import { Download, Play, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, KV, Notice, PageHeader, Toggle, Skeleton } from "../../components/ui";
+import { Button, cx, Empty, KV, Notice, PageHeader, Skeleton } from "../../components/ui";
+import { FilterBar, FilterChip, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
@@ -47,15 +49,6 @@ export default function Applications() {
   );
 }
 
-function Filter({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
-  return (
-    <label className="flex h-8 w-72 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 focus-within:border-accent">
-      <Search className="size-3.5 text-fg-3" />
-      <input value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} className="w-full bg-transparent focus-visible:outline-none" />
-    </label>
-  );
-}
-
 function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
   const { data, error } = usePoll(api.apps, { interval: null });
   const [q, setQ] = useState("");
@@ -68,15 +61,17 @@ function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
       .then((urls) => setIcons(Object.fromEntries(paths.map((p, i) => [p, urls[i]]).filter(([, u]) => u) as [string, string][])))
       .catch(() => {});
   }, [data]);
-  const list = (data ?? []).filter((a) => !q || a.name.toLowerCase().includes(q.toLowerCase()) || a.comment?.toLowerCase().includes(q.toLowerCase()));
+  const match = matcher(q);
+  const list = (data ?? []).filter((a) => match(a.name, a.comment));
   if (error) return <Notice tone="warn">{error}</Notice>;
   return (
     <div>
-      <div className="mb-3 flex items-center gap-3">
-        <Filter value={q} onChange={setQ} placeholder="Find an app" />
-        <span className="text-fg-3">{list.length} apps</span>
-      </div>
+      <FilterBar>
+        <SearchField value={q} onChange={setQ} placeholder="Filter apps" />
+        {data && <ResultCount shown={list.length} total={data.length} noun="apps" className="ml-auto" />}
+      </FilterBar>
       {!data && <Skeleton variant="cards" />}
+      {data && !list.length && <NoMatches query={q} noun="apps" onClear={() => setQ("")} />}
       <ul className="grid gap-2" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(17rem, 1fr))" }}>
         {list.map((a) => (
           <li key={a.id} className="flex items-center gap-3 rounded-lg border border-line bg-surface px-3 py-2.5">
@@ -116,7 +111,8 @@ function InstalledTab({ onMsg }: { onMsg: (m: Msg) => void }) {
 
   const all = data?.[source] ?? null;
   const list = useMemo(() => {
-    const x = (all ?? []).filter((p) => (!q || p.name.toLowerCase().includes(q.toLowerCase()) || p.summary.toLowerCase().includes(q.toLowerCase())) && (source !== "apt" || !manual || p.manual));
+    const match = matcher(q);
+    const x = (all ?? []).filter((p) => match(p.name, p.summary) && (source !== "apt" || !manual || p.manual));
     return x.sort((a, b) => (sort === "size" ? (b.size ?? 0) - (a.size ?? 0) : a.name.localeCompare(b.name)));
   }, [all, q, manual, sort, source]);
 
@@ -124,7 +120,7 @@ function InstalledTab({ onMsg }: { onMsg: (m: Msg) => void }) {
   return (
     <div className="flex gap-4">
       <div className="min-w-0 flex-1">
-        <div className="mb-3 flex flex-wrap items-center gap-3">
+        <FilterBar>
           <Select
             label="Package source"
             value={source}
@@ -134,25 +130,26 @@ function InstalledTab({ onMsg }: { onMsg: (m: Msg) => void }) {
             }}
             options={(["apt", "flatpak", "snap", "appimage"] as const).map((s) => ({ value: s, label: SOURCE_LABEL[s], hint: data ? (data[s] == null ? "Not installed" : `${data[s]!.length} packages`) : undefined }))}
           />
-          <Filter value={q} onChange={setQ} placeholder="Filter by name or description" />
+          <SearchField value={q} onChange={setQ} placeholder="Filter by name or description" />
           {source === "apt" && (
-            <label className="flex items-center gap-2 text-fg-2">
-              <Toggle label="Only packages you installed" checked={manual} onChange={setManual} /> Installed by you
-            </label>
+            <FilterChip pressed={manual} onChange={setManual}>
+              Installed by you
+            </FilterChip>
           )}
           <Select label="Sort" value={sort} onChange={setSort} options={[{ value: "name", label: "Sort by name" }, { value: "size", label: "Sort by size" }]} />
-          <span className="text-fg-3">{loading ? "Loading…" : `${list.length} shown`}</span>
-        </div>
+          {all && <ResultCount shown={list.length} total={all.length} noun="packages" className="ml-auto" />}
+        </FilterBar>
         {loading && !data && <Skeleton count={12} />}
+        {all != null && all.length > 0 && !list.length && <NoMatches query={q} noun="packages" onClear={() => { setQ(""); setManual(false); }} />}
         {all == null && !loading && <Empty>{SOURCE_LABEL[source]} is not installed on this system.</Empty>}
         <table className="num w-full">
           <tbody>
             {list.slice(0, 1500).map((p) => (
               <tr key={p.id} onClick={() => setSel(p)} className={cx("cursor-default border-t border-line-soft", sel?.id === p.id ? "bg-accent/14" : "hover:bg-hover")}>
-                <td className="py-1.5 pl-2 font-medium">{p.name}</td>
-                <td className="max-w-0 truncate px-3 text-fg-3">{p.summary || p.origin}</td>
-                <td className="w-40 truncate font-mono text-meta text-fg-2">{p.version}</td>
-                <td className="w-24 pr-2 text-right text-fg-2">{p.size != null ? bytes(p.size) : ""}</td>
+                <td className="max-w-80 truncate py-1.5 pl-2 font-medium" title={p.name}>{p.name}</td>
+                <td className="w-full max-w-0 truncate px-3 text-fg-3" title={p.summary || p.origin || undefined}>{p.summary || p.origin}</td>
+                <td className="max-w-48 min-w-32 truncate font-mono text-meta text-fg-2" title={p.version}>{p.version}</td>
+                <td className="min-w-24 pr-2 text-right whitespace-nowrap text-fg-2">{p.size != null ? bytes(p.size) : ""}</td>
               </tr>
             ))}
           </tbody>
@@ -255,8 +252,8 @@ function GetApps({ onMsg }: { onMsg: (m: Msg) => void }) {
           search();
         }}
       >
-        <Filter value={q} onChange={setQ} placeholder="Search APT, Flathub and the Snap Store" />
-        <Button variant="primary" disabled={busy || q.trim().length < 2}>
+        <SearchField className="w-96" value={q} onChange={setQ} placeholder="Search APT, Flathub and the Snap Store" />
+        <Button type="submit" variant="primary" disabled={busy || q.trim().length < 2}>
           {busy ? "Searching…" : "Search"}
         </Button>
       </form>
@@ -266,12 +263,12 @@ function GetApps({ onMsg }: { onMsg: (m: Msg) => void }) {
           <tbody>
             {results.map((p) => (
               <tr key={`${p.source}:${p.id}`} className="border-t border-line-soft">
-                <td className="w-20 py-2 text-meta text-fg-3">{SOURCE_LABEL[p.source]}</td>
-                <td className="font-medium">{p.name}</td>
-                <td className="max-w-0 truncate px-3 text-fg-2" title={p.summary}>
+                <td className="min-w-20 py-2 text-meta whitespace-nowrap text-fg-3">{SOURCE_LABEL[p.source]}</td>
+                <td className="max-w-80 truncate font-medium" title={p.name}>{p.name}</td>
+                <td className="w-full max-w-0 truncate px-3 text-fg-2" title={p.summary}>
                   {p.summary}
                 </td>
-                <td className="w-28 truncate font-mono text-meta text-fg-3">{p.version}</td>
+                <td className="max-w-40 min-w-28 truncate font-mono text-meta text-fg-3" title={p.version}>{p.version}</td>
                 <td className="w-28 text-right">
                   <Button disabled={installing !== null} onClick={() => setConfirm(p)}>
                     <Download /> {installing === p.id ? "Installing…" : "Install"}

@@ -6,6 +6,7 @@ import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton, Toggle } from "
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes, timeAgo } from "../../utils/format";
+import { openFile } from "../file-manager/tabs";
 
 function Thumb({ path }: { path: string }) {
   return <img src={assetUrl(path)} alt="" loading="lazy" className="aspect-video w-full rounded bg-raised object-cover" />;
@@ -122,7 +123,7 @@ export default function Screenshots() {
                       {bytes(c.size)} · {timeAgo(c.at)}
                     </div>
                   </div>
-                  <button type="button" title="Open" aria-label="Open" onClick={() => api.open(c.path)} className={cx("grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg")}>
+                  <button type="button" title="Open" aria-label="Open" onClick={() => openFile(c.path).catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }))} className={cx("grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg")}>
                     <FolderOpen className="size-4" />
                   </button>
                   <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => setDel(c.path)} className="grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-bad">

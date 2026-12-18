@@ -6,6 +6,7 @@ import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../co
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes } from "../../utils/format";
 import type { LocalServer } from "../../types/system";
+import { showInFiles } from "../file-manager/tabs";
 
 export async function openUrl(url: string) {
   const { openUrl } = await import("@tauri-apps/plugin-opener");
@@ -139,7 +140,7 @@ export default function DeveloperToolkit() {
                     <td className="font-mono text-meta text-fg-2">{r.name}</td>
                     <td className="w-24 text-right">{bytes(r.size)}</td>
                     <td className="w-20 text-right">
-                      <button type="button" aria-label="Open folder" title="Open folder" onClick={() => api.open(r.repo.path)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
+                      <button type="button" aria-label="Open folder" title="Open folder" onClick={() => showInFiles(r.repo.path)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
                         <FolderOpen className="size-4" />
                       </button>
                       <button type="button" aria-label="Move to Trash" title="Move to Trash" onClick={() => setTrash(r.dir)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-bad">

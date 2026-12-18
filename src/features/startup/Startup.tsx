@@ -60,7 +60,7 @@ export default function Startup() {
               Command
               <input value={cmd} onChange={(e) => setCmd(e.target.value)} placeholder="e.g. syncthing -no-browser" className="mt-1 block h-8 w-full rounded-md border border-line-strong bg-raised px-2 font-mono text-body text-fg focus-visible:border-accent focus-visible:outline-none" />
             </label>
-            <Button variant="primary" disabled={!name.trim() || !cmd.trim()}>
+            <Button type="submit" variant="primary" disabled={!name.trim() || !cmd.trim()}>
               Add
             </Button>
           </form>
@@ -104,7 +104,7 @@ export default function Startup() {
                 <tr key={i} className="border-t border-line-soft first:border-0">
                   <td className="w-36 py-1.5 font-mono text-meta">{c.schedule}</td>
                   <td className="w-20 text-meta text-fg-3">{c.user ?? "you"}</td>
-                  <td className="selectable max-w-0 truncate font-mono text-meta" title={c.command}>
+                  <td className="selectable w-full max-w-0 truncate font-mono text-meta" title={c.command}>
                     {c.command}
                   </td>
                   <td className="w-48 truncate text-meta text-fg-3">{c.source}</td>

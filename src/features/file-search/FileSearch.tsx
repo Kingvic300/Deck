@@ -6,6 +6,7 @@ import { Button, cx, Empty, Notice, PageHeader } from "../../components/ui";
 import { bytes, fmtDate } from "../../utils/format";
 import type { Place, SearchResult } from "../../types/system";
 import { iconFor, isDirLike, typeLabel } from "../file-manager/icons";
+import { openPath, showInFiles } from "../file-manager/tabs";
 
 export default function FileSearch() {
   const [places, setPlaces] = useState<Place[]>([]);
@@ -107,7 +108,7 @@ export default function FileSearch() {
           {result.entries.length === 0 ? (
             <Empty>Nothing matches “{query}”.</Empty>
           ) : (
-            <table className="num w-full rounded-lg border border-line bg-surface">
+            <table className="num w-full whitespace-nowrap rounded-lg border border-line bg-surface">
               <thead className="text-meta text-fg-3">
                 <tr>
                   <th className="px-3 py-2 text-left font-normal">Name</th>
@@ -122,20 +123,20 @@ export default function FileSearch() {
                   const Icon = iconFor(e);
                   const folder = e.path.slice(0, e.path.length - e.name.length - 1) || "/";
                   return (
-                    <tr key={e.path} className="border-t border-line-soft hover:bg-hover" onDoubleClick={() => api.open(isDirLike(e) ? e.path : e.path).catch((x) => setError(errorMessage(x)))}>
+                    <tr key={e.path} className="border-t border-line-soft hover:bg-hover" onDoubleClick={() => openPath(e.path, isDirLike(e)).catch((x) => setError(errorMessage(x)))}>
                       <td className="px-3 py-1.5">
                         <span className="flex items-center gap-2.5" title={typeLabel(e)}>
                           <Icon className={cx("size-4 shrink-0", isDirLike(e) ? "text-accent" : "text-fg-3")} />
-                          <span className="selectable truncate">{e.name}</span>
+                          <span className="selectable max-w-96 truncate" title={e.name}>{e.name}</span>
                         </span>
                       </td>
-                      <td className="selectable max-w-0 truncate font-mono text-meta text-fg-3" title={folder}>
+                      <td className="selectable w-full max-w-0 truncate font-mono text-meta text-fg-3" title={folder}>
                         {folder}
                       </td>
                       <td className="pr-3 text-right text-fg-2">{isDirLike(e) ? "" : bytes(e.size)}</td>
                       <td className="pr-3 text-fg-2">{fmtDate(e.modified)}</td>
                       <td>
-                        <button type="button" title="Open folder" aria-label="Open containing folder" onClick={() => api.open(folder).catch((x) => setError(errorMessage(x)))} className="grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
+                        <button type="button" title="Open folder" aria-label="Open containing folder" onClick={() => showInFiles(folder)} className="grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
                           <FolderOpen className="size-4" />
                         </button>
                       </td>

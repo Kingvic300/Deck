@@ -9,6 +9,7 @@ import { bytes, fmtDate, rate, ratio } from "../../utils/format";
 import type { Benchmark, BlockDevice, DuplicateGroup, FoundFile, Place, ScanProgress as Progress, Smart } from "../../types/system";
 import { Treemap } from "./Treemap";
 import StartupDisks from "./StartupDisks";
+import { showInFiles } from "../file-manager/tabs";
 
 type Tab = "drives" | "startup" | "sizes" | "large" | "duplicates" | "empty" | "benchmark";
 
@@ -409,13 +410,13 @@ function FileRow({ f, onTrash }: { f: FoundFile; onTrash: (p: string) => void })
   const folder = f.path.slice(0, f.path.lastIndexOf("/")) || "/";
   return (
     <tr className="border-t border-line-soft">
-      <td className="selectable max-w-0 truncate py-1.5 font-mono text-meta" title={f.path}>
+      <td className="selectable w-full max-w-0 truncate py-1.5 font-mono text-meta" title={f.path}>
         {f.path}
       </td>
       <td className="w-24 text-right">{bytes(f.size)}</td>
       <td className="w-44 pl-4 text-fg-2">{fmtDate(f.modified)}</td>
       <td className="w-20 text-right whitespace-nowrap">
-        <button type="button" title="Open folder" aria-label="Open folder" onClick={() => api.open(folder)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
+        <button type="button" title="Open folder" aria-label="Open folder" onClick={() => showInFiles(folder)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg">
           <FolderOpen className="size-4" />
         </button>
         <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => onTrash(f.path)} className="inline-grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-bad">

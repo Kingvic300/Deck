@@ -6,7 +6,7 @@ import { bytes, fmtDate } from "../../utils/format";
 import { Button } from "../../components/ui";
 import { typeLabel } from "./icons";
 import { Viewer } from "../viewer/Viewer";
-import { openInViewer } from "../viewer/store";
+import { openInViewer } from "./tabs";
 
 type Algo = "md5" | "sha256" | "sha512";
 
@@ -82,7 +82,7 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
           <p className="mt-1.5 flex gap-3 text-meta text-fg-3">
             <span>Space: large preview</span>
             <button type="button" className="text-accent hover:underline" onClick={() => openInViewer(props.entry.path)}>
-              Open in Viewer
+              Open in a tab
             </button>
           </p>
         </div>

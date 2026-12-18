@@ -7,6 +7,7 @@ import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { fmtDate, timeAgo } from "../../utils/format";
 import { convert, evaluate, format, UNITS } from "./calc";
+import { openFile } from "../file-manager/tabs";
 
 type Tab = "calc" | "units" | "color" | "qr" | "notes" | "timer" | "workspaces" | "recent";
 
@@ -451,7 +452,7 @@ function Recent() {
     <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
       {data.map(([p, at]) => (
         <li key={p}>
-          <button type="button" onClick={() => api.open(p)} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover">
+          <button type="button" onClick={() => openFile(p).catch(() => {})} className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-hover">
             <span className="flex-1 truncate">{p.split("/").pop()}</span>
             <span className="max-w-96 truncate font-mono text-meta text-fg-3">{p.slice(0, p.lastIndexOf("/"))}</span>
             <span className="w-24 text-right text-meta text-fg-3">{timeAgo(at)}</span>

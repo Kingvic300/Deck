@@ -5,6 +5,7 @@
 :root,
 [data-theme="dark"] {
   /* Neutral charcoal, no blue cast: colour is kept for meaning (accent, ok, warn, bad). */
+  color-scheme: dark;
   --bg: #0b0b0c;
   --chrome: #101011;
   --surface: #151516;
@@ -25,6 +26,7 @@
 }
 
 [data-theme="light"] {
+  color-scheme: light;
   --bg: #fafafa;
   --chrome: #f3f3f4;
   --surface: #ffffff;
@@ -215,6 +217,34 @@ select {
 /* In the base layer so utilities such as focus-visible:outline-none can override it
    (unlayered CSS would always win and draw a second ring inside styled fields). */
 @layer base {
+  /* WebKitGTK draws native checkboxes in the system theme: white squares on the dark one. */
+  input[type="checkbox"] {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+    vertical-align: middle;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    background: var(--raised) center / 12px 12px no-repeat;
+  }
+  input[type="checkbox"]:hover {
+    border-color: var(--fg-3);
+  }
+  input[type="checkbox"]:checked {
+    border-color: var(--accent);
+    background: var(--accent);
+  }
+  input[type="checkbox"]:checked::after {
+    content: "";
+    display: block;
+    width: 5px;
+    height: 9px;
+    margin: 1px auto 0;
+    border: solid var(--on-accent);
+    border-width: 0 2px 2px 0;
+    transform: rotate(45deg);
+  }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 1px;

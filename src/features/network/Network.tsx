@@ -4,6 +4,8 @@ import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { useMetrics } from "../../stores/metrics";
 import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
+import { FilterBar, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
 import { ConfirmDialog, Modal, PromptDialog } from "../../components/dialog";
 import { Select } from "../../components/Select";
@@ -281,26 +283,29 @@ const LOCAL = /^(127\.|::1$|localhost)/;
 export function Sockets({ listening }: { listening: boolean }) {
   const { data, error } = usePoll(api.sockets, { interval: 5000 });
   const [q, setQ] = useState("");
-  const list = useMemo(() => {
+  const { list, total } = useMemo(() => {
     const x = (data ?? []).filter((s) => (listening ? s.state === "LISTEN" : s.state !== "LISTEN" && s.state !== "CLOSE"));
-    const f = q.toLowerCase();
-    return x
-      .filter((s) => !f || String(s.localPort).includes(f) || s.process?.toLowerCase().includes(f) || s.remoteAddress.includes(f))
-      .sort((a, b) => a.localPort - b.localPort);
+    const match = matcher(q);
+    return {
+      total: x.length,
+      list: x.filter((s) => match(s.localPort, s.process, s.protocol, s.localAddress, s.remoteAddress, listening ? null : s.remotePort)).sort((a, b) => a.localPort - b.localPort),
+    };
   }, [data, listening, q]);
   if (error) return <Notice tone="warn">{error}</Notice>;
   const exposed = (s: Socket) => s.state === "LISTEN" && !LOCAL.test(s.localAddress);
   return (
     <div>
-      <div className="mb-3 flex items-center gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by port, process or address" className="h-8 w-72 rounded-lg border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
-        <span className="text-fg-3">{list.length} sockets</span>
+      <FilterBar>
+        <SearchField value={q} onChange={setQ} placeholder="Filter by port, process or address" />
         {listening && (
           <span className="flex items-center gap-1.5 text-meta text-fg-3">
             <Globe className="size-3.5 text-warn" /> reachable from other machines
           </span>
         )}
-      </div>
+        {data && <ResultCount shown={list.length} total={total} noun={listening ? "listening ports" : "connections"} className="ml-auto" />}
+      </FilterBar>
+      {!data && <Skeleton count={10} />}
+      {total > 0 && !list.length && <NoMatches query={q} noun={listening ? "ports" : "connections"} onClear={() => setQ("")} />}
       <table className="num w-full">
         <thead className="text-meta text-fg-3">
           <tr>

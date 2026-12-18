@@ -123,7 +123,7 @@ export default function Firewall() {
           <Select label="Rule action" value={action} onChange={setAction} options={[{ value: "allow", label: "Allow" }, { value: "deny", label: "Deny" }, { value: "limit", label: "Limit", hint: "Allow, but block repeated attempts" }]} />
           <input value={port} onChange={(e) => setPort(e.target.value)} placeholder="Port: 22, 8080/tcp, 6000:6007/udp or ssh" aria-label="Port" className="h-8 w-72 rounded-md border border-line-strong bg-raised px-2.5 font-mono focus-visible:border-accent focus-visible:outline-none" />
           <input value={from} onChange={(e) => setFrom(e.target.value)} placeholder="From (optional): 192.168.1.0/24" aria-label="From address" className="h-8 w-60 rounded-md border border-line-strong bg-raised px-2.5 font-mono focus-visible:border-accent focus-visible:outline-none" />
-          <Button variant="primary" disabled={!port.trim()}>
+          <Button type="submit" variant="primary" disabled={!port.trim()}>
             <Plus /> Add rule
           </Button>
         </form>

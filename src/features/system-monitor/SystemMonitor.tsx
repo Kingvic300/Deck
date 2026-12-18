@@ -320,8 +320,8 @@ export default function SystemMonitor() {
             </div>
           )}
 
-          <div className="mt-4 flex items-end gap-8 border-t border-line-soft pt-4">
-            <Readout value={r.value.split(" ")[0]} unit={r.value.split(" ").slice(1).join(" ")} label="now" />
+          <div className="mt-4 flex items-start gap-8 border-t border-line-soft pt-4">
+            <div className="w-28 shrink-0"><Readout value={r.value.split(" ")[0]} unit={r.value.split(" ").slice(1).join(" ")} label="now" /></div>
             <dl className="grid flex-1 grid-cols-1 gap-x-8 gap-y-1.5 md:grid-cols-2">
               {r.details(m).map(([k, v]) => (
                 <div key={k} className="flex justify-between gap-3 border-b border-line-soft py-1">

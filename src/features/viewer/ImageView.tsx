@@ -7,6 +7,8 @@ import { cx } from "../../components/ui";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+/** Give it `key={path}`: a new file starts from a fresh state. Resetting in an effect instead
+ *  loses the size of an image that loads before the effect runs, and leaves it invisible. */
 export function ImageView({ path, compact }: { path: string; compact?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState(() => assetUrl(path));
@@ -18,15 +20,6 @@ export function ImageView({ path, compact }: { path: string; compact?: boolean }
   const [rot, setRot] = useState(0);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [fit, setFit] = useState(1);
-
-  useEffect(() => {
-    setSrc(assetUrl(path));
-    setFailed(false);
-    setNatural(null);
-    setScale(null);
-    setOffset({ x: 0, y: 0 });
-    setRot(0);
-  }, [path]);
 
   // The scale that fits the image (rotated) inside the box, never enlarging small images.
   const measure = useCallback(() => {

@@ -3,7 +3,10 @@ import { CheckCircle2, CircleDashed, Plus, Trash2 } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
+import { FilterBar, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
+import { showInFiles } from "../file-manager/tabs";
 
 type Tab = "toolchains" | "path" | "env" | "venvs";
 
@@ -77,7 +80,7 @@ function EnvTab() {
   const [key, setKey] = useState("");
   const [value, setValue] = useState("");
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
-  const vars = useMemo(() => (data?.variables ?? []).filter(([k, v]) => !q || k.toLowerCase().includes(q.toLowerCase()) || v.toLowerCase().includes(q.toLowerCase())), [data, q]);
+  const vars = useMemo(() => (data?.variables ?? []).filter(([k, v]) => matcher(q)(k, v)), [data, q]);
   if (error) return <Notice tone="warn">{error}</Notice>;
   if (!data) return <Skeleton count={8} />;
   const save = (k: string, v: string | null) =>
@@ -116,14 +119,18 @@ function EnvTab() {
         >
           <input value={key} onChange={(e) => setKey(e.target.value)} placeholder="NAME" aria-label="Variable name" className="h-8 w-48 rounded-md border border-line-strong bg-raised px-2 font-mono focus-visible:border-accent focus-visible:outline-none" />
           <input value={value} onChange={(e) => setValue(e.target.value)} placeholder="value (use ${PATH} to extend PATH)" aria-label="Variable value" className="h-8 min-w-72 flex-1 rounded-md border border-line-strong bg-raised px-2 font-mono focus-visible:border-accent focus-visible:outline-none" />
-          <Button variant="primary" disabled={!key.trim()}>
+          <Button type="submit" variant="primary" disabled={!key.trim()}>
             <Plus /> Set
           </Button>
         </form>
         <p className="mt-2 text-meta text-fg-3">Stored in systemd’s environment.d, which most desktop sessions read at login. Shell rc files (~/.bashrc, ~/.zshrc) are not changed.</p>
       </Panel>
-      <Panel title="Current environment" meta={`${vars.length} variables. Values that look secret are hidden.`}>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter" className="mb-2 h-8 w-64 rounded-lg border border-line bg-surface px-2.5 focus-visible:border-accent focus-visible:outline-none" />
+      <Panel title="Current environment" meta="values that look secret are hidden">
+        <FilterBar>
+          <SearchField value={q} onChange={setQ} placeholder="Filter by name or value" />
+          <ResultCount shown={vars.length} total={data.variables.length} noun="variables" className="ml-auto" />
+        </FilterBar>
+        {!vars.length && <NoMatches query={q} noun="variables" onClear={() => setQ("")} />}
         <table className="w-full">
           <tbody>
             {vars.map(([k, v]) => (
@@ -152,7 +159,7 @@ function Venvs() {
             <td className="selectable py-1.5 font-mono">{v.path}</td>
             <td className="text-meta text-fg-2">Python {v.python ?? "?"}</td>
             <td className="w-10 text-right">
-              <button type="button" title="Open folder" aria-label="Open folder" onClick={() => api.open(v.path.replace(/\/[^/]+$/, ""))} className="text-fg-3 hover:text-fg">
+              <button type="button" title="Open folder" aria-label="Open folder" onClick={() => showInFiles(v.path.replace(/\/[^/]+$/, ""))} className="text-fg-3 hover:text-fg">
                 Open
               </button>
             </td>

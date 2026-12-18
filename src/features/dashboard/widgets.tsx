@@ -9,6 +9,7 @@ import { useEnvironment } from "../../stores/environment";
 import { bytes, duration, mhz, percent, rate, ratio } from "../../utils/format";
 import type { Metrics } from "../../types/system";
 import { Spark } from "./charts";
+import { openFile } from "../file-manager/tabs";
 
 const ACCENT = "var(--accent)";
 const SECOND = "var(--chart-2)";
@@ -347,7 +348,7 @@ function RecentFiles() {
     <ul className="space-y-0.5">
       {data.slice(0, 7).map(([p, at]) => (
         <li key={p}>
-          <button type="button" onClick={() => api.open(p)} className="flex w-full items-baseline gap-3 rounded px-1 py-1 text-left hover:bg-hover">
+          <button type="button" onClick={() => openFile(p).catch(() => {})} className="flex w-full items-baseline gap-3 rounded px-1 py-1 text-left hover:bg-hover">
             <span className="flex-1 truncate">{p.split("/").pop()}</span>
             <span className="shrink-0 text-meta text-fg-3">{timeAgo(at)}</span>
           </button>

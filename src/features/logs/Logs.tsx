@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Download, Pause, Play, RefreshCw, Search } from "lucide-react";
+import { Download, Pause, Play, RefreshCw } from "lucide-react";
 import { api, errorMessage, exportText } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, Notice, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
+import { NoMatches, SearchField } from "../../components/Filters";
 import { Select } from "../../components/Select";
 import { bytes, fmtDate } from "../../utils/format";
 import type { LogEntry, LogQuery } from "../../types/system";
@@ -31,7 +32,22 @@ function Journal() {
   const [since, setSince] = useState("");
   const [unit, setUnit] = useState("");
   const [grep, setGrep] = useState("");
+  // The typed filters, a moment after typing stops, so each keystroke doesn't run journalctl.
   const [applied, setApplied] = useState({ unit: "", grep: "" });
+  useEffect(() => {
+    const next = { unit: unit.trim(), grep: grep.trim() };
+    const t = window.setTimeout(() => setApplied((a) => (a.unit === next.unit && a.grep === next.grep ? a : next)), 350);
+    return () => window.clearTimeout(t);
+  }, [unit, grep]);
+  const reset = () => {
+    setSource("all");
+    setPriority(6);
+    setBoot(0);
+    setSince("");
+    setUnit("");
+    setGrep("");
+  };
+  const filtered = source !== "all" || priority !== 6 || boot !== 0 || since !== "" || unit !== "" || grep !== "";
   const [entries, setEntries] = useState<LogEntry[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -97,20 +113,13 @@ function Journal() {
           ]}
         />
         <Select label="Time" value={since} onChange={setSince} options={[{ value: "", label: "Any time" }, { value: "-1h", label: "Last hour" }, { value: "today", label: "Today" }, { value: "-24h", label: "Last 24 hours" }, { value: "-7d", label: "Last 7 days" }]} />
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            setApplied({ unit, grep });
-          }}
-        >
-          <input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="Unit, e.g. ssh.service" aria-label="Unit" className="h-8 w-44 rounded-md border border-line-strong bg-raised px-2 font-mono text-meta focus-visible:border-accent focus-visible:outline-none" />
-          <label className="flex h-8 w-56 items-center gap-2 rounded-md border border-line-strong bg-raised px-2 focus-within:border-accent">
-            <Search className="size-3.5 text-fg-3" />
-            <input value={grep} onChange={(e) => setGrep(e.target.value)} placeholder="Search messages" className="w-full bg-transparent focus-visible:outline-none" />
-          </label>
-          <Button>Apply</Button>
-        </form>
+        <SearchField value={unit} onChange={setUnit} placeholder="Unit, e.g. ssh.service" hotkey={false} className="w-52" />
+        <SearchField value={grep} onChange={setGrep} placeholder="Filter messages" className="w-60" />
+        {filtered && (
+          <Button variant="ghost" onClick={reset}>
+            Clear filters
+          </Button>
+        )}
         <span className="ml-auto flex items-center gap-2">
           <Button variant={live ? "primary" : "default"} onClick={() => setLive((l) => !l)} title="Stream new entries as they are written">
             {live ? <Pause /> : <Play />} {live ? "Live" : "Go live"}
@@ -136,7 +145,7 @@ function Journal() {
         </div>
       )}
       <div className="num mb-1 flex gap-4 text-meta text-fg-3">
-        <span>{entries?.length ?? 0} entries{entries?.length === 2000 && !live ? " (newest 2,000)" : ""}</span>
+        <span role="status">{loading ? "Loading…" : `${(entries?.length ?? 0).toLocaleString()} entries`}{!loading && entries?.length === 2000 && !live ? ", the newest" : ""}</span>
         {counts.err > 0 && <span className="text-bad">{counts.err} errors</span>}
         {counts.warn > 0 && <span className="text-warn">{counts.warn} warnings</span>}
       </div>
@@ -147,7 +156,7 @@ function Journal() {
           </div>
         ) : entries?.length === 0 ? (
           <div className="p-4">
-            <Empty>No entries match these filters.</Empty>
+            {filtered ? <NoMatches noun="entries" onClear={reset} /> : <Empty>The journal has no entries from this boot that Deck can read.</Empty>}
           </div>
         ) : (
           <table className="w-full font-mono text-meta">

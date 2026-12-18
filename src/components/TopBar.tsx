@@ -189,11 +189,11 @@ export function TopBar({ section, route }: { section: string; route: string }) {
         type="button"
         onClick={openPalette}
         title="Search (Ctrl Space)"
-        className="ml-2 flex h-8 w-64 shrink-0 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-fg-3 hover:border-line-strong hover:text-fg-2"
+        className="ml-2 flex h-8 w-64 shrink-0 max-xl:w-auto items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-fg-3 hover:border-line-strong hover:text-fg-2"
       >
         <Search className="size-3.5" />
         Search Deck
-        <span className="ml-auto flex gap-1">
+        <span className="ml-auto flex gap-1 max-xl:hidden">
           <Kbd>Ctrl</Kbd>
           <Kbd>Space</Kbd>
         </span>
