@@ -55,6 +55,18 @@ function createBoost(el: HTMLMediaElement) {
     close: () => void ctx.close().catch(() => {}),
   };
 }
+/**
+ * Sets how loud a media element plays. Once the boost is connected, WebKitGTK ignores the
+ * element's own volume and mute for the sound that goes through it, so the gain carries the
+ * whole level, mute included, and the element stays at full volume.
+ */
+function applyLevel(el: HTMLMediaElement, boost: ReturnType<typeof createBoost> | null, volume: number, muted: boolean) {
+  el.muted = muted;
+  if (boost) {
+    el.volume = 1;
+    boost.set(muted ? 0 : volume);
+  } else el.volume = Math.min(1, volume);
+}
 // Set when Previous/Next opens a file, so it starts playing like the one before it.
 let playNextOnLoad = false;
 
@@ -183,8 +195,6 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   useEffect(() => {
     const v = media.current;
     if (!v) return;
-    v.volume = Math.min(1, volume);
-    v.muted = muted;
     if (volume > 1 && !boost.current && src) {
       try {
         boost.current = createBoost(v);
@@ -192,7 +202,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         setBoostFailed(true);
       }
     }
-    boost.current?.set(Math.max(1, volume));
+    applyLevel(v, boost.current, volume, muted);
     lastVolume = volume;
     lastMuted = muted;
     localStorage.setItem(VOLUME_KEY, String(volume));
@@ -353,9 +363,9 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         onWheel={compact ? undefined : (e) => e.deltaY && nudge(e.deltaY < 0 ? 0.05 : -0.05)}
         onClick={audio ? undefined : toggle}
         onDoubleClick={audio ? undefined : fullscreen}
-        onPlay={() => {
+        onPlay={(e) => {
           setPlaying(true);
-          boost.current?.set(Math.max(1, volume));
+          applyLevel(e.currentTarget, boost.current, volume, muted);
         }}
         onPause={(e) => {
           setPlaying(false);
@@ -377,8 +387,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           const v = e.currentTarget;
           setDuration(v.duration);
           if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-          v.volume = Math.min(1, volume);
-          v.muted = muted;
+          applyLevel(v, boost.current, volume, muted);
           v.playbackRate = speed;
           const r = loadResume()[path];
           if (r && v.duration >= resumeMin(audio) && r.t < v.duration - 15) {
@@ -538,9 +547,27 @@ function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: n
   const x = ((muted ? 0 : value) / max) * W;
   const full = W / max;
   const id = useId();
+  // Settle on exactly 100% when passing close to it.
+  const settle = (v: number) => (Math.abs(v - 1) < 0.04 ? 1 : v);
+  // The pointer sets the level under it. The range input's own mapping leaves out its hidden
+  // thumb's width, so the fill would land beside the cursor.
+  const fromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    onChange(settle(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * max));
+  };
   return (
     <div className="flex items-center gap-2" onWheel={(e) => e.deltaY && onWheel(e.deltaY < 0 ? 0.05 : -0.05)} title="Volume (↑ ↓, or scroll)">
-      <div className="relative rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent" style={{ width: W, height: H }}>
+      <div
+        className="relative cursor-pointer touch-none rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+        style={{ width: W, height: H }}
+        onPointerDown={(e) => {
+          if (e.button !== 0) return;
+          e.currentTarget.setPointerCapture(e.pointerId);
+          e.currentTarget.querySelector("input")?.focus({ preventScroll: true });
+          fromPointer(e);
+        }}
+        onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && fromPointer(e)}
+      >
         <svg width={W} height={H} aria-hidden>
           <clipPath id={id}>
             <path d={`M0 ${H} L${W} 0 V${H} Z`} />
@@ -560,12 +587,8 @@ function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: n
           value={muted ? 0 : value}
           aria-label="Volume"
           aria-valuetext={muted ? "Muted" : `${Math.round(value * 100)}%`}
-          onChange={(e) => {
-            const v = Number(e.target.value);
-            // Settle on exactly 100% when passing close to it.
-            onChange(Math.abs(v - 1) < 0.04 ? 1 : v);
-          }}
-          className="absolute inset-0 m-0 size-full cursor-pointer opacity-0"
+          onChange={(e) => onChange(settle(Number(e.target.value)))}
+          className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"
         />
       </div>
       <span className={cx("num w-9 font-mono text-meta", !muted && value > 1 ? "text-warn" : dark ? "text-white/85" : "text-fg-2")}>{Math.round((muted ? 0 : value) * 100)}%</span>
