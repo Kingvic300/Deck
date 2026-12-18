@@ -38,7 +38,9 @@ let lastMuted = false;
  * is heard only through this graph, so it is built the first time a boost is asked for.
  */
 function createBoost(el: HTMLMediaElement) {
-  const ctx = new AudioContext();
+  // "playback" asks for larger buffers: the default, tuned for low latency, runs dry now and then
+  // under WebKitGTK and the sound crackles.
+  const ctx = new AudioContext({ latencyHint: "playback" });
   const gain = ctx.createGain();
   const limiter = ctx.createDynamicsCompressor();
   limiter.threshold.value = -2;
@@ -49,7 +51,8 @@ function createBoost(el: HTMLMediaElement) {
   ctx.createMediaElementSource(el).connect(gain).connect(limiter).connect(ctx.destination);
   return {
     set(v: number) {
-      gain.gain.value = v;
+      // A short glide, since a jump in level clicks.
+      gain.gain.setTargetAtTime(v, ctx.currentTime, 0.015);
       if (ctx.state === "suspended") ctx.resume().catch(() => {});
     },
     close: () => void ctx.close().catch(() => {}),
