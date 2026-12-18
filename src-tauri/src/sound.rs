@@ -58,7 +58,7 @@ pub struct Sound {
     pub apps: Vec<AppStream>,
 }
 
-fn list(kind: &str) -> AppResult<Vec<Value>> {
+pub(crate) fn list(kind: &str) -> AppResult<Vec<Value>> {
     let out = exec::run_ok("pactl", &["-f", "json", "list", kind], exec::SHORT)?;
     Ok(serde_json::from_str::<Value>(&out)?.as_array().cloned().unwrap_or_default())
 }

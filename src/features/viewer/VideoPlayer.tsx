@@ -2,12 +2,12 @@
 // a seek bar with hover time and buffered range, volume, speed, loop, frame stepping when
 // paused, fullscreen, and keyboard shortcuts (Space or K, J and L, arrows, M, F, comma, period).
 // The arrows skip 10 seconds. They and Space work page-wide, not only while the player has focus. Long videos (2 min or more) and
-// long audio (10 min or more) resume where you stopped. Volume goes to 200%: past 100% the sound
-// is amplified in the page, with a limiter so loud peaks don't clip. In a file tab, Previous and Next
+// long audio (10 min or more) resume where you stopped. Volume goes to 200%: past 100% Deck raises
+// its own stream in the sound server, as VLC does, so the sound is never buffered in the page. In a file tab, Previous and Next
 // (or P and N) move through the other videos, or audio files, in the same folder.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronsLeft, ChevronsRight, Maximize, Minimize, Music2, Pause, Play, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
-import { api, errorMessage, MEDIA } from "../../services/api";
+import { api, errorMessage, isTauri, MEDIA } from "../../services/api";
 import { cx } from "../../components/ui";
 
 /** Seconds skipped by the arrow keys, J and L, and the two skip buttons. */
@@ -33,42 +33,29 @@ let lastVolume = Number.isFinite(storedVolume) ? clampVolume(storedVolume) : 1;
 let lastMuted = false;
 
 /**
- * Amplifies a media element past 100%. The element's own volume stops at 1, so its sound goes
- * through a gain and then a limiter. An element can be connected only once, and from then on it
- * is heard only through this graph, so it is built the first time a boost is asked for.
+ * Volume past 100% is set on Deck's stream in the sound server, the way VLC does it (see
+ * player_volume.rs). Requests run one at a time and only the newest waiting one is sent, so a fast
+ * wheel never leaves an older level last.
  */
-function createBoost(el: HTMLMediaElement) {
-  // "playback" asks for larger buffers: the default, tuned for low latency, runs dry now and then
-  // under WebKitGTK and the sound crackles.
-  const ctx = new AudioContext({ latencyHint: "playback" });
-  const gain = ctx.createGain();
-  const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -2;
-  limiter.knee.value = 0;
-  limiter.ratio.value = 20;
-  limiter.attack.value = 0.002;
-  limiter.release.value = 0.15;
-  ctx.createMediaElementSource(el).connect(gain).connect(limiter).connect(ctx.destination);
-  return {
-    set(v: number) {
-      // A short glide, since a jump in level clicks.
-      gain.gain.setTargetAtTime(v, ctx.currentTime, 0.015);
-      if (ctx.state === "suspended") ctx.resume().catch(() => {});
-    },
-    close: () => void ctx.close().catch(() => {}),
-  };
+let boosted = false;
+let sending = false;
+let waiting: { pct: number; done: (ok: boolean) => void } | null = null;
+function setStreamLevel(pct: number): Promise<boolean> {
+  if (!isTauri) return Promise.resolve(false);
+  return new Promise((done) => {
+    waiting?.done(true);
+    waiting = { pct, done };
+    if (!sending) void pump();
+  });
 }
-/**
- * Sets how loud a media element plays. Once the boost is connected, WebKitGTK ignores the
- * element's own volume and mute for the sound that goes through it, so the gain carries the
- * whole level, mute included, and the element stays at full volume.
- */
-function applyLevel(el: HTMLMediaElement, boost: ReturnType<typeof createBoost> | null, volume: number, muted: boolean) {
-  el.muted = muted;
-  if (boost) {
-    el.volume = 1;
-    boost.set(muted ? 0 : volume);
-  } else el.volume = Math.min(1, volume);
+async function pump() {
+  sending = true;
+  while (waiting) {
+    const { pct, done } = waiting;
+    waiting = null;
+    done(await api.playerVolume(pct).catch(() => false));
+  }
+  sending = false;
 }
 // Set when Previous/Next opens a file, so it starts playing like the one before it.
 let playNextOnLoad = false;
@@ -120,7 +107,6 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   const idleTimer = useRef<number | undefined>(undefined);
   const [jump, setJump] = useState<{ dir: 1 | -1; total: number } | null>(null);
   const jumpTimer = useRef<number | undefined>(undefined);
-  const boost = useRef<ReturnType<typeof createBoost> | null>(null);
   const [boostFailed, setBoostFailed] = useState(false);
   const [showVolume, setShowVolume] = useState(false);
   const volumeTimer = useRef<number | undefined>(undefined);
@@ -198,25 +184,30 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   useEffect(() => {
     const v = media.current;
     if (!v) return;
-    if (volume > 1 && !boost.current && src) {
-      try {
-        boost.current = createBoost(v);
-      } catch {
-        setBoostFailed(true);
-      }
+    v.volume = Math.min(1, volume);
+    v.muted = muted;
+    // Past 100% the element stays at full volume and the sound server's stream carries the rest.
+    // WebKitGTK plays through that same stream and sets it from the element's volume on a
+    // cube-root scale, so leaving a boost hands back that level.
+    if (!compact && volume > 1) {
+      boosted = true;
+      setStreamLevel(Math.round(volume * 100)).then((ok) => !ok && setBoostFailed(true));
+    } else if (!compact && boosted) {
+      boosted = false;
+      void setStreamLevel(Math.round(Math.cbrt(volume) * 100));
     }
-    applyLevel(v, boost.current, volume, muted);
     lastVolume = volume;
     lastMuted = muted;
     localStorage.setItem(VOLUME_KEY, String(volume));
-  }, [volume, muted, src]);
-  // Each file gets its own media element, so its boost ends with it.
+  }, [volume, muted, src, compact]);
+  // A closed player ends its boost.
   useEffect(
     () => () => {
-      boost.current?.close();
-      boost.current = null;
+      if (compact || !boosted) return;
+      boosted = false;
+      void setStreamLevel(100);
     },
-    [path],
+    [compact],
   );
   const max = boostFailed ? 1 : MAX_VOLUME;
   /** Changes the volume from the keys or the wheel, and shows the new level over the picture. */
@@ -361,15 +352,10 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         loop={loop}
         preload="metadata"
         playsInline
-        // The boost reads the sound, which the browser allows only for a CORS-approved source.
-        crossOrigin="anonymous"
         onWheel={compact ? undefined : (e) => e.deltaY && nudge(e.deltaY < 0 ? 0.05 : -0.05)}
         onClick={audio ? undefined : toggle}
         onDoubleClick={audio ? undefined : fullscreen}
-        onPlay={(e) => {
-          setPlaying(true);
-          applyLevel(e.currentTarget, boost.current, volume, muted);
-        }}
+        onPlay={() => setPlaying(true)}
         onPause={(e) => {
           setPlaying(false);
           saveResume(path, e.currentTarget.currentTime, e.currentTarget.duration, audio);
@@ -390,7 +376,8 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           const v = e.currentTarget;
           setDuration(v.duration);
           if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-          applyLevel(v, boost.current, volume, muted);
+          v.volume = Math.min(1, volume);
+          v.muted = muted;
           v.playbackRate = speed;
           const r = loadResume()[path];
           if (r && v.duration >= resumeMin(audio) && r.t < v.duration - 15) {

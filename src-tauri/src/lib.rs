@@ -21,6 +21,7 @@ mod network;
 mod netuse;
 mod packages;
 mod personalization;
+mod player_volume;
 mod power;
 mod printers;
 mod processes;
@@ -98,6 +99,7 @@ pub fn run() {
             app.manage(downloads::PendingOpen(std::sync::Mutex::new(downloads::file_arg(&args, &cwd))));
             downloads::spawn(app.handle().clone());
             app.manage(media_server::MediaServer::start()?);
+            player_volume::spawn_watcher();
             // A login start with --background runs without a window until Deck is opened.
             if downloads::started_in_background() {
                 if let Some(w) = app.get_webview_window("main") {
@@ -122,6 +124,7 @@ pub fn run() {
             downloads::download_folder,
             downloads::app_quit,
             media_server::media_url,
+            player_volume::player_volume,
             commands::get_environment,
             commands::metrics_latest,
             commands::metrics_history,

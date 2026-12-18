@@ -80,6 +80,8 @@ export const api = {
   dataUrl: (path: string) => call<string>("fs_data_url", { path }),
   /** Address the player streams a video or audio file from (Deck's built-in media server). */
   mediaUrl: (path: string) => call<string>("media_url", { path }),
+  /** Sets the level of Deck's sound stream in percent, up to 200; false when it can't. */
+  playerVolume: (level: number) => call<boolean>("player_volume", { level }),
   backgroundSet: (enabled: boolean) => call<void>("background_set", { enabled }),
   pendingOpen: () => call<string | null>("pending_open"),
   downloadFolder: () => call<string | null>("download_folder"),
