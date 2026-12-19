@@ -140,6 +140,17 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
   if (!isTauri) return <Notice tone="warn">The file manager needs the desktop app (`npm run tauri dev`).</Notice>;
 
   const current = inTrash || tab?.file ? null : (tab?.[dual ? focus : "left"] ?? null);
+  const showStrip = !!tab && (tabs.length > 1 || !!tab.file);
+  const stripTools = (
+    <>
+      <Tool label="New tab (Ctrl T)" onClick={newTab}>
+        <Plus />
+      </Tool>
+      <Tool label={dual ? "Single pane (F3)" : "Dual pane (F3)"} pressed={dual} onClick={() => setDual((d) => !d)}>
+        <Columns2 />
+      </Tool>
+    </>
+  );
   const openHere = (path: string) => setTabs((ts) => ts.map((t) => (t.id === tab?.id ? { ...t, file: path } : t)));
 
   return (
@@ -163,8 +174,9 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
         ) : (
           tab && (
             <>
-              {/* Tabs */}
-              <div className="flex h-9 shrink-0 items-end border-b border-line bg-chrome px-2">
+              {/* Tabs: shown only once there is more than one (or a file is open in one). With a
+                  single folder tab its buttons sit at the end of the folder toolbar instead. */}
+              {showStrip && <div className="flex h-9 shrink-0 items-end border-b border-line bg-chrome px-2">
                 <div className="flex min-w-0 items-end gap-0.5 overflow-x-auto" role="tablist">
                 {tabs.map((t) => {
                   const on = t.id === tab.id;
@@ -215,7 +227,7 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
                     <Columns2 />
                   </Tool>}
                 </div>
-              </div>
+              </div>}
 
               {tab.file && <FileTab path={tab.file} onOpen={openHere} />}
               {folder && <div className={cx("min-h-0 flex-1", tab.file ? "hidden" : "flex")}>
@@ -229,6 +241,7 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
                   onChanged={changed}
                   refreshKey={changes}
                   otherPanePath={dual ? folder.right : null}
+                  trailing={!showStrip && !dual ? stripTools : undefined}
                 />
                 {dual && (
                   <>
@@ -243,6 +256,7 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
                       onChanged={changed}
                       refreshKey={changes}
                       otherPanePath={folder.left}
+                      trailing={!showStrip ? stripTools : undefined}
                     />
                   </>
                 )}

@@ -1,7 +1,9 @@
 import { Skeleton } from "../components/ui";
 import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "react";
-import { Rail } from "../components/Rail";
-import { rememberRoute, TopBar } from "../components/TopBar";
+import { rememberRoute, Sidebar } from "../components/Sidebar";
+import { TopBar } from "../components/TopBar";
+import { Toaster } from "../components/Toast";
+import { PageEnter } from "../components/Motion";
 import { CommandPalette, useCommandPalette } from "../components/CommandPalette";
 import { moduleById } from "../features/registry";
 import Planned from "../features/planned/Planned";
@@ -19,6 +21,19 @@ class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { er
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error(`[deck] module ${this.props.id} crashed`, error, info.componentStack);
+  }
+  // In development a fixed file arrives by hot update: try the module again instead of
+  // leaving the old error on screen until the page changes.
+  private offHot = () => {};
+  componentDidMount() {
+    const hot = import.meta.hot;
+    if (!hot) return;
+    const retry = () => this.state.error && this.setState({ error: null });
+    hot.on("vite:afterUpdate", retry);
+    this.offHot = () => hot.off?.("vite:afterUpdate", retry);
+  }
+  componentWillUnmount() {
+    this.offHot();
   }
   componentDidUpdate(prev: { id: string }) {
     if (prev.id !== this.props.id && this.state.error) this.setState({ error: null });
@@ -63,7 +78,7 @@ export function Shell() {
 
   return (
     <div className="flex h-full">
-      <Rail section={mod.section} />
+      <Sidebar section={mod.section} route={route} />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />
         <TopBar section={mod.section} route={route} />
@@ -71,12 +86,16 @@ export function Shell() {
           <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
             {mod.layout === "full" ? (
               <ModuleBoundary id={route}>
-                <Suspense fallback={<div className="p-6"><Skeleton variant="page" /></div>}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                <Suspense key={route} fallback={<div className="p-6"><Skeleton variant="page" /></div>}>
+                  <PageEnter full>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</PageEnter>
+                </Suspense>
               </ModuleBoundary>
             ) : (
-              <div className="px-8 pt-7 pb-10">
+              <div key={route} className="px-8 pt-7 pb-10">
                 <ModuleBoundary id={route}>
-                  <Suspense fallback={<Skeleton variant="page" />}>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</Suspense>
+                  <Suspense fallback={<Skeleton variant="page" />}>
+                    <PageEnter>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</PageEnter>
+                  </Suspense>
                 </ModuleBoundary>
               </div>
             )}
@@ -84,6 +103,7 @@ export function Shell() {
         </div>
       </div>
       {palette.open && <CommandPalette onClose={palette.close} />}
+      <Toaster />
     </div>
   );
 }

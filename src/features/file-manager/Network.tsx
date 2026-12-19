@@ -13,16 +13,15 @@ export function NetworkPlaces({ current, onGo }: { current: string | null; onGo:
   const [connect, setConnect] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [shares, images] = data ?? [[], []];
-  const item = "group flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left";
+  const item = "group flex h-8 w-full items-center gap-2.5 rounded-md px-2.5 text-left";
   return (
-    <div className="mb-4">
-      <div className="mb-1 px-2.5 text-meta font-medium text-fg-3">Network</div>
-      <ul>
+    <div>
+      <ul className="mt-0.5 flex flex-col gap-0.5">
         {shares.map((s) => (
           <li key={s.path}>
             <div className={cx(item, current?.startsWith(s.path) ? "bg-hover text-fg" : "text-fg-2 hover:bg-hover")}>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2" title={s.uri ?? s.path} onClick={() => onGo(s.path)}>
-                <Server className="size-4 shrink-0" />
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5" title={s.uri ?? s.path} onClick={() => onGo(s.path)}>
+                <Server className="size-4 shrink-0 text-fg-3" />
                 <span className="truncate">{s.label}</span>
               </button>
               {s.uri && (
@@ -36,8 +35,8 @@ export function NetworkPlaces({ current, onGo }: { current: string | null; onGo:
         {images.map((i) => (
           <li key={i.device}>
             <div className={cx(item, i.mount && current?.startsWith(i.mount) ? "bg-hover text-fg" : "text-fg-2 hover:bg-hover")}>
-              <button type="button" className="flex min-w-0 flex-1 items-center gap-2" title={`${i.file} (${i.device})`} onClick={() => i.mount && onGo(i.mount)}>
-                <Disc className="size-4 shrink-0" />
+              <button type="button" className="flex min-w-0 flex-1 items-center gap-2.5" title={`${i.file} (${i.device})`} onClick={() => i.mount && onGo(i.mount)}>
+                <Disc className="size-4 shrink-0 text-fg-3" />
                 <span className="truncate">{i.file.split("/").pop()}</span>
               </button>
               <button type="button" aria-label="Eject disk image" title="Eject" className="text-fg-3 opacity-0 group-hover:opacity-100 hover:text-fg" onClick={() => api.imageEject(i.device).then(refresh).catch((e) => setError(errorMessage(e)))}>
@@ -47,8 +46,8 @@ export function NetworkPlaces({ current, onGo }: { current: string | null; onGo:
           </li>
         ))}
         <li>
-          <button type="button" className={cx(item, "text-fg-3 hover:bg-hover hover:text-fg")} onClick={() => setConnect(true)}>
-            <Plus className="size-4" /> Connect to server…
+          <button type="button" title="Open an SFTP, SMB, FTP or WebDAV share" className={cx(item, "text-fg-3 hover:bg-hover hover:text-fg")} onClick={() => setConnect(true)}>
+            <Plus className="size-4 shrink-0" /> Connect to server…
           </button>
         </li>
       </ul>

@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState } from "react";
 import { BatteryCharging, BatteryLow, BatteryMedium, Eye, EyeOff, Globe, Lock, Plus, QrCode, Radio, RefreshCw, Trash2, Wifi, WifiOff } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { useMetrics } from "../../stores/metrics";
 import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Toggle, Skeleton } from "../../components/ui";
 import { FilterBar, NoMatches, ResultCount, SearchField } from "../../components/Filters";
 import { matcher } from "../../utils/filter";
@@ -11,23 +10,34 @@ import { ConfirmDialog, Modal, PromptDialog } from "../../components/dialog";
 import { Select } from "../../components/Select";
 import BluetoothPage from "./BluetoothPage";
 import { DataUse, HostsDns } from "./NetExtras";
-import { bytes, rate } from "../../utils/format";
+import { useRouteParams } from "../../hooks/useRoute";
+import { Overview } from "./Overview";
 import type { NetOverview, Socket, WifiSaved, WifiShare } from "../../types/system";
 
 type Tab = "overview" | "wifi" | "bluetooth" | "usage" | "dns" | "ports" | "connections" | "devices";
 type WifiNet = NetOverview["wifi"][number];
+const TABS: Tab[] = ["overview", "wifi", "bluetooth", "usage", "dns", "ports", "connections", "devices"];
 
 const isWifi = (kind: string) => kind === "802-11-wireless" || kind === "wifi";
 
 export default function Network() {
   const { data, error, refresh } = usePoll(api.netOverview, { interval: 10000 });
   const [tab, setTab] = useState<Tab>("overview");
+  // Opened from another page: #/network?tab=ports&q=8080.
+  const [seed, setSeed] = useState({ q: "", n: 0 });
+  useRouteParams((p) => {
+    if (p.tab && TABS.includes(p.tab as Tab)) setTab(p.tab as Tab);
+    setSeed((s) => ({ q: p.q ?? "", n: s.n + 1 }));
+  });
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
   const [publicIp, setPublicIp] = useState<string | null>(null);
-  const m = useMetrics();
   const [joining, setJoining] = useState<string | null>(null);
   const [askPassword, setAskPassword] = useState<WifiNet | null>(null);
   const [joinOther, setJoinOther] = useState(false);
+  // The Wi-Fi switch moves at once; the radio follows a moment later.
+  const [wifiPending, setWifiPending] = useState<boolean | null>(null);
+  // Fresh data from the poll is the truth again.
+  useEffect(() => setWifiPending(null), [data]);
   // Battery of a pocket router (MiFi) this computer is connected through, if it reports one.
   const { data: router } = usePoll(api.routerBattery, { interval: 60000 });
 
@@ -43,8 +53,6 @@ export default function Network() {
   if (!data) return <Skeleton variant="page" />;
 
   const active = data.wifi.find((w) => w.active);
-  const physical = data.interfaces.filter((i) => i.kind !== "Loopback" && !i.kind.startsWith("Virtual"));
-  const vpns = data.connections.filter((c) => c.vpn);
   // One row per network name: the connected access point, else the strongest.
   const networks = Object.values(
     data.wifi.reduce<Record<string, WifiNet>>((acc, w) => {
@@ -108,62 +116,7 @@ export default function Network() {
         </div>
       )}
 
-      {tab === "overview" && (
-        <div className="gap-5 lg:columns-2">
-          <Panel title="Addresses" className="masonry-item">
-            <KV
-              rows={[
-                ["Gateway", data.gateway ?? "None"],
-                ["DNS servers", data.dns.join(", ") || "None"],
-                [
-                  "Public IP",
-                  publicIp ?? (
-                    <button type="button" className="text-accent hover:underline" onClick={() => api.publicIp().then(setPublicIp).catch((e) => setPublicIp(errorMessage(e)))}>
-                      Look up (asks api.ipify.org)
-                    </button>
-                  ),
-                ],
-                ["VPN", vpns.length ? vpns.map((v) => `${v.name} (${v.active ? "connected" : "off"})`).join(", ") : "No VPN connections configured"],
-              ]}
-            />
-          </Panel>
-          {physical.concat(data.interfaces.filter((i) => i.kind.startsWith("VPN"))).filter((v, i, a) => a.indexOf(v) === i).map((i) => {
-            const live = m?.network.find((n) => n.name === i.name);
-            return (
-              <Panel key={i.name} title={<span className="font-mono">{i.name}</span>} meta={`${i.kind} · ${i.state.toLowerCase()}`} className="masonry-item">
-                <KV
-                  rows={[
-                    ["Addresses", i.addresses.join(", ") || "None"],
-                    ["MAC", i.mac],
-                    ["Driver", i.driver],
-                    ["Link speed", i.speedMbps ? `${i.speedMbps} Mbit/s` : null],
-                    ["MTU", String(i.mtu)],
-                    ["Now", live ? `↓ ${rate(live.rxBps)}  ↑ ${rate(live.txBps)}` : null],
-                    ["Since boot", `${bytes(i.rxBytes)} received, ${bytes(i.txBytes)} sent`],
-                    ["Errors", i.rxErrors + i.txErrors ? `${i.rxErrors} receive, ${i.txErrors} send` : "None"],
-                  ].filter(([, v]) => v != null) as [string, string][]}
-                />
-              </Panel>
-            );
-          })}
-          {data.connections.length > 0 && (
-            <Panel title="Saved connections" meta="NetworkManager" className="masonry-item">
-              <ul className="divide-y divide-line-soft">
-                {data.connections.map((c) => (
-                  <li key={c.name} className="flex items-center gap-3 py-2">
-                    <Toggle label={`${c.active ? "Disconnect" : "Connect"} ${c.name}`} checked={c.active} onChange={(on) => act(api.netConnection(on ? "up" : "down", c.name), `${c.name} ${on ? "connected" : "disconnected"}.`)} />
-                    <span className="flex-1 truncate">{c.name}</span>
-                    <span className="text-meta text-fg-3">
-                      {c.kind.replace("802-11-wireless", "Wi-Fi").replace("802-3-ethernet", "Ethernet")}
-                      {c.device && ` · ${c.device}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            </Panel>
-          )}
-        </div>
-      )}
+      {tab === "overview" && <Overview data={data} router={router} publicIp={publicIp} onPublicIp={setPublicIp} act={act} />}
 
       {tab === "wifi" && (
         <div>
@@ -173,7 +126,7 @@ export default function Network() {
             <>
               <div className="mb-3 flex items-center gap-3">
                 <label className="flex items-center gap-2">
-                  <Toggle label="Wi-Fi" checked={!!data.wifiEnabled} onChange={(on) => act(api.netWifi(on, false), `Wi-Fi turned ${on ? "on" : "off"}.`)} /> Wi-Fi
+                  <Toggle label="Wi-Fi" checked={wifiPending ?? !!data.wifiEnabled} onChange={(on) => { setWifiPending(on); act(api.netWifi(on, false).catch((e) => { setWifiPending(null); throw e; }), `Wi-Fi turned ${on ? "on" : "off"}.`); }} /> Wi-Fi
                 </label>
                 <Button variant="ghost" onClick={() => act(api.netWifi(null, true), "Scan finished.")}>
                   <RefreshCw /> Scan
@@ -238,7 +191,7 @@ export default function Network() {
       {tab === "usage" && <DataUse />}
       {tab === "dns" && <HostsDns />}
 
-      {(tab === "ports" || tab === "connections") && <Sockets listening={tab === "ports"} />}
+      {(tab === "ports" || tab === "connections") && <Sockets key={`${tab}${seed.n}`} listening={tab === "ports"} initialQuery={seed.q} />}
 
       {askPassword && (
         <PromptDialog
@@ -280,9 +233,9 @@ export default function Network() {
 
 const LOCAL = /^(127\.|::1$|localhost)/;
 
-export function Sockets({ listening }: { listening: boolean }) {
+export function Sockets({ listening, initialQuery = "" }: { listening: boolean; initialQuery?: string }) {
   const { data, error } = usePoll(api.sockets, { interval: 5000 });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const { list, total } = useMemo(() => {
     const x = (data ?? []).filter((s) => (listening ? s.state === "LISTEN" : s.state !== "LISTEN" && s.state !== "CLOSE"));
     const match = matcher(q);

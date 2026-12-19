@@ -483,3 +483,31 @@ select {
 [data-theme="light"] .hljs-name {
   color: #b91c1c;
 }
+
+/* Headings break into even lines instead of leaving one word alone on the last; body text
+   avoids single-word last lines. */
+@layer base {
+  /* The style longhand only: it leaves `truncate` and `whitespace-nowrap` alone. */
+  h1,
+  h2,
+  h3 {
+    text-wrap-style: balance;
+  }
+  p {
+    text-wrap-style: pretty;
+  }
+}
+
+/* Icon-only buttons are small to look at but get a larger area to hit: an invisible margin
+   of 4px around them. */
+@layer base {
+  /* :where keeps specificity at zero, so a button's own `absolute` or `fixed` still wins. */
+  :where(button:has(> svg:only-child):not(:disabled)) {
+    position: relative;
+  }
+  :where(button:has(> svg:only-child):not(:disabled))::after {
+    content: "";
+    position: absolute;
+    inset: -4px;
+  }
+}

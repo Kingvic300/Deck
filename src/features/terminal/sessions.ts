@@ -23,9 +23,14 @@ export type Session = {
   shell: string;
   cwd: string | null;
   exited: boolean;
+  /** Set for a throwaway sandbox session: empty home in memory, nothing personal reachable. */
+  sandbox: SandboxOpts | null;
 };
 
-export type Tab = { key: number; panes: number[]; focus: number };
+/** A sandbox tab: network on or off, and files or folders brought in read-only. */
+export type SandboxOpts = { network: boolean; files?: string[] };
+
+export type Tab = { key: number; panes: number[]; focus: number; sandbox: SandboxOpts | null };
 
 const sessions = new Map<number, Session>();
 let tabs: Tab[] = [];
@@ -55,7 +60,7 @@ function start() {
     const s = sessions.get(e.payload.id);
     if (!s) return;
     s.exited = true;
-    s.term.write("\r\n\x1b[2m[process exited, press any key to close this pane]\x1b[0m\r\n");
+    s.term.write(s.sandbox ? "\r\n\x1b[33m[sandbox ended: everything it wrote is gone. Press any key to close this pane]\x1b[0m\r\n" : "\r\n\x1b[2m[process exited, press any key to close this pane]\x1b[0m\r\n");
     emit();
   });
   // Keep tab titles in sync with each shell's working directory.
@@ -63,7 +68,8 @@ function start() {
     if (document.hidden) return;
     let changed = false;
     for (const s of sessions.values()) {
-      if (s.exited) continue;
+      // A sandbox's folder lives in its own namespace; the outside view of it would mislead.
+      if (s.exited || s.sandbox) continue;
       api
         .ptyCwd(s.id)
         .then((cwd) => {
@@ -79,7 +85,7 @@ function start() {
   }, 2000);
 }
 
-export async function createSession(opts: { shell: string | null; cwd: string | null; fontSize: number; theme: string }): Promise<Session> {
+export async function createSession(opts: { shell: string | null; cwd: string | null; fontSize: number; theme: string; sandbox?: SandboxOpts | null }): Promise<Session> {
   start();
   const term = new Terminal({ fontFamily: '"JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace', fontSize: opts.fontSize, theme: THEMES[opts.theme] ?? THEMES.deck, cursorBlink: true, scrollback: 10000, allowProposedApi: true });
   const fit = new FitAddon();
@@ -91,8 +97,20 @@ export async function createSession(opts: { shell: string | null; cwd: string | 
   el.style.width = "100%";
   el.style.height = "100%";
   term.open(el);
-  const id = await api.ptyOpen(opts.shell, opts.cwd, 100, 30);
-  const s: Session = { id, term, fit, search, el, shell: opts.shell ?? "", cwd: opts.cwd, exited: false };
+  const sandbox = opts.sandbox ?? null;
+  let id: number;
+  try {
+    id = await api.ptyOpen(opts.shell, sandbox ? null : opts.cwd, 100, 30, sandbox);
+  } catch (e) {
+    term.dispose();
+    throw e;
+  }
+  const s: Session = { id, term, fit, search, el, shell: opts.shell ?? "", cwd: sandbox ? null : opts.cwd, exited: false, sandbox };
+  // Say where brought-in files are, before the shell's first prompt.
+  if (sandbox?.files?.length) {
+    const names = sandbox.files.map((f) => `~/${f.split("/").filter(Boolean).pop()}`);
+    term.write(`\x1b[33mBrought in read-only: ${names.join(", ")}\x1b[0m\r\n\x1b[2mRun a script with: sh ${names[0]}   (it cannot change the original)\x1b[0m\r\n`);
+  }
   sessions.set(id, s);
   term.onData((d) => {
     if (s.exited) {
@@ -115,7 +133,7 @@ export async function createSession(opts: { shell: string | null; cwd: string | 
       navigator.clipboard.readText().then((t) => api.ptyWrite(id, t));
       return false;
     }
-    return !["f", "t", "w", "d"].includes(k);
+    return !["f", "t", "w", "d", "s"].includes(k);
   });
   return s;
 }
@@ -130,7 +148,7 @@ export function ensureTab(opts: Parameters<typeof createSession>[0]) {
 
 export async function newTab(opts: Parameters<typeof createSession>[0]) {
   const s = await createSession(opts);
-  const t = { key: tabSeq++, panes: [s.id], focus: s.id };
+  const t = { key: tabSeq++, panes: [s.id], focus: s.id, sandbox: s.sandbox };
   tabs.push(t);
   activeTab = t.key;
   emit();
@@ -141,7 +159,8 @@ export async function splitTab(tabKey: number, opts: Parameters<typeof createSes
   const t = tabs.find((x) => x.key === tabKey);
   if (!t || t.panes.length >= 4) return;
   const cwd = sessions.get(t.focus)?.cwd ?? opts.cwd;
-  const s = await createSession({ ...opts, cwd });
+  // A split of a sandbox tab is another sandbox (its own empty home), never a real shell.
+  const s = await createSession({ ...opts, cwd, sandbox: t.sandbox });
   t.panes.push(s.id);
   t.focus = s.id;
   emit();

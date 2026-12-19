@@ -227,7 +227,7 @@ export const api = {
   dockerLogs: (id: string) => call<string>("dev_docker_logs", { id }),
   databases: () => call<[DbService[], [string, number][]]>("dev_databases"),
   ptyShells: () => call<[string[], string | null]>("pty_shells"),
-  ptyOpen: (shell: string | null, cwd: string | null, cols: number, rows: number) => call<number>("pty_open", { shell, cwd, cols, rows }),
+  ptyOpen: (shell: string | null, cwd: string | null, cols: number, rows: number, sandbox: { network: boolean; files?: string[] } | null = null) => call<number>("pty_open", { shell, cwd, cols, rows, sandbox }),
   ptyWrite: (id: number, data: string) => call<void>("pty_write", { id, data }),
   ptyResize: (id: number, cols: number, rows: number) => call<void>("pty_resize", { id, cols, rows }),
   ptyClose: (id: number) => call<void>("pty_close", { id }),

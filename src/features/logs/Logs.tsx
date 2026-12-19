@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouteParams } from "../../hooks/useRoute";
 import { Download, Pause, Play, RefreshCw } from "lucide-react";
 import { api, errorMessage, exportText } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
@@ -15,25 +16,31 @@ const timeFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "2-dig
 
 export default function Logs() {
   const [tab, setTab] = useState<"journal" | "files">("journal");
+  // Opened from another page: #/logs?unit=nginx.service&grep=error.
+  const [seed, setSeed] = useState({ unit: "", grep: "", n: 0 });
+  useRouteParams((p) => {
+    setTab("journal");
+    setSeed((s) => ({ unit: p.unit ?? "", grep: p.grep ?? "", n: s.n + 1 }));
+  });
   return (
     <div className="flex h-full min-h-0 flex-col px-6 pt-5">
       <h1 className="mb-1 text-page font-semibold">Logs</h1>
       <p className="mb-3 text-fg-2">The systemd journal and readable log files. Some entries need the adm or systemd-journal group.</p>
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "journal", label: "Journal" }, { id: "files", label: "Log files" }]} />
-      {tab === "journal" ? <Journal /> : <Files />}
+      {tab === "journal" ? <Journal key={seed.n} initialUnit={seed.unit} initialGrep={seed.grep} /> : <Files />}
     </div>
   );
 }
 
-function Journal() {
+function Journal({ initialUnit = "", initialGrep = "" }: { initialUnit?: string; initialGrep?: string }) {
   const [source, setSource] = useState<LogQuery["source"]>("all");
   const [priority, setPriority] = useState(6);
   const [boot, setBoot] = useState<number | "any">(0);
   const [since, setSince] = useState("");
-  const [unit, setUnit] = useState("");
-  const [grep, setGrep] = useState("");
+  const [unit, setUnit] = useState(initialUnit);
+  const [grep, setGrep] = useState(initialGrep);
   // The typed filters, a moment after typing stops, so each keystroke doesn't run journalctl.
-  const [applied, setApplied] = useState({ unit: "", grep: "" });
+  const [applied, setApplied] = useState({ unit: initialUnit, grep: initialGrep });
   useEffect(() => {
     const next = { unit: unit.trim(), grep: grep.trim() };
     const t = window.setTimeout(() => setApplied((a) => (a.unit === next.unit && a.grep === next.grep ? a : next)), 350);

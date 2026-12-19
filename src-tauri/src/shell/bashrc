@@ -22,3 +22,7 @@ __deck_prompt() {
   fi
 }
 PROMPT_COMMAND="__deck_prompt${PROMPT_COMMAND:+;$PROMPT_COMMAND}"
+# Sandbox tab: say so in every prompt, so it is never mistaken for a real terminal.
+if [ -n "${DECK_SANDBOX:-}" ]; then
+  PS1='\[\e[33m\][sandbox ${DECK_SANDBOX}]\[\e[0m\] \[\e[36m\]\w\[\e[0m\] \$ '
+fi

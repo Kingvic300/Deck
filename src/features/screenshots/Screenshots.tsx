@@ -1,10 +1,10 @@
 import { useState } from "react";
+import { trashWithUndo } from "../../utils/trash";
 import { AppWindow, Circle, Crop, FolderOpen, Monitor, Square, Trash2, Video } from "lucide-react";
 import { api, assetUrl, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, Notice, PageHeader, Panel, Skeleton, Toggle } from "../../components/ui";
 import { Select } from "../../components/Select";
-import { ConfirmDialog } from "../../components/dialog";
 import { bytes, timeAgo } from "../../utils/format";
 import { openFile } from "../file-manager/tabs";
 
@@ -20,7 +20,6 @@ export default function Screenshots() {
   const [audio, setAudio] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
-  const [del, setDel] = useState<string | null>(null);
 
   const shoot = (kind: "full" | "window" | "region") => {
     setBusy(true);
@@ -126,7 +125,7 @@ export default function Screenshots() {
                   <button type="button" title="Open" aria-label="Open" onClick={() => openFile(c.path).catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }))} className={cx("grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-fg")}>
                     <FolderOpen className="size-4" />
                   </button>
-                  <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => setDel(c.path)} className="grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-bad">
+                  <button type="button" title="Move to Trash" aria-label="Move to Trash" onClick={() => trashWithUndo([c.path], list.refresh).catch(() => {})} className="grid size-7 place-items-center rounded text-fg-3 hover:bg-hover hover:text-bad">
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -135,7 +134,6 @@ export default function Screenshots() {
           </ul>
         )}
       </Panel>
-      {del && <ConfirmDialog title="Move this capture to the Trash?" body={<span className="font-mono text-meta break-all">{del}</span>} confirm="Move to Trash" onClose={() => setDel(null)} onConfirm={() => api.trash([del]).then(list.refresh)} />}
     </div>
   );
 }

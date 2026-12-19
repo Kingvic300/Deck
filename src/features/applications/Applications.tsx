@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from "react";
-import { Download, Play, Trash2, X } from "lucide-react";
+import { useRouteParams } from "../../hooks/useRoute";
+import { ArrowUp, ChevronRight, Download, Minus, Play, Plus, Trash2, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
 import { Button, cx, Empty, KV, Notice, PageHeader, Skeleton } from "../../components/ui";
-import { FilterBar, FilterChip, NoMatches, ResultCount, SearchField } from "../../components/Filters";
+import { FilterBar, FilterChip, NoMatches, ResultCount, SearchField, Segmented } from "../../components/Filters";
 import { matcher } from "../../utils/filter";
 import { Tabs } from "../../components/Tabs";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
 import { bytes } from "../../utils/format";
-import type { Package } from "../../types/system";
+import type { HistoryEntry, Package } from "../../types/system";
 
 type Tab = "apps" | "installed" | "get" | "orphans" | "history" | "repos";
 type Msg = { tone: "info" | "warn"; text: string } | null;
@@ -19,6 +20,12 @@ const SOURCE_LABEL: Record<string, string> = { apt: "APT", flatpak: "Flatpak", s
 export default function Applications() {
   const [tab, setTab] = useState<Tab>("apps");
   const [msg, setMsg] = useState<Msg>(null);
+  // Opened from another page: #/applications?q=firefox (apps) or ?pkg=nginx (installed packages).
+  const [seed, setSeed] = useState({ q: "", n: 0 });
+  useRouteParams((p) => {
+    setTab(p.pkg ? "installed" : "apps");
+    setSeed((s) => ({ q: p.pkg ?? p.q ?? "", n: s.n + 1 }));
+  });
   return (
     <div>
       <PageHeader title="Applications" subtitle="Desktop apps and packages from APT, Flatpak, Snap and AppImage. Installing and removing asks for authorization." />
@@ -39,8 +46,8 @@ export default function Applications() {
           <Notice tone={msg.tone}>{msg.text}</Notice>
         </div>
       )}
-      {tab === "apps" && <Apps onMsg={setMsg} />}
-      {tab === "installed" && <InstalledTab onMsg={setMsg} />}
+      {tab === "apps" && <Apps key={seed.n} onMsg={setMsg} initialQuery={seed.q} />}
+      {tab === "installed" && <InstalledTab key={seed.n} onMsg={setMsg} initialQuery={seed.q} />}
       {tab === "get" && <GetApps onMsg={setMsg} />}
       {tab === "orphans" && <Orphans onMsg={setMsg} />}
       {tab === "history" && <History />}
@@ -49,9 +56,9 @@ export default function Applications() {
   );
 }
 
-function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
+function Apps({ onMsg, initialQuery = "" }: { onMsg: (m: Msg) => void; initialQuery?: string }) {
   const { data, error } = usePoll(api.apps, { interval: null });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [icons, setIcons] = useState<Record<string, string>>({});
   useEffect(() => {
     const paths = [...new Set((data ?? []).map((a) => a.iconPath).filter((p): p is string => !!p))];
@@ -99,11 +106,12 @@ function Apps({ onMsg }: { onMsg: (m: Msg) => void }) {
   );
 }
 
-function InstalledTab({ onMsg }: { onMsg: (m: Msg) => void }) {
+function InstalledTab({ onMsg, initialQuery = "" }: { onMsg: (m: Msg) => void; initialQuery?: string }) {
   const { data, error, loading, refresh } = usePoll(api.installed, { interval: null });
   const [source, setSource] = useState<"apt" | "flatpak" | "snap" | "appimage">("apt");
-  const [q, setQ] = useState("");
-  const [manual, setManual] = useState(true);
+  const [q, setQ] = useState(initialQuery);
+  // A package a link named may have been installed as a dependency: show all of them.
+  const [manual, setManual] = useState(!initialQuery);
   const [sort, setSort] = useState<"name" | "size">("name");
   const [sel, setSel] = useState<Package | null>(null);
   const [remove, setRemove] = useState<Package | null>(null);
@@ -341,25 +349,148 @@ function Orphans({ onMsg }: { onMsg: (m: Msg) => void }) {
   );
 }
 
+type HistoryKind = "install" | "upgrade" | "remove";
+const KIND_LOOK: Record<HistoryKind, { verb: string; icon: typeof Plus; tone: string }> = {
+  install: { verb: "Installed", icon: Plus, tone: "text-ok bg-ok/12" },
+  upgrade: { verb: "Updated", icon: ArrowUp, tone: "text-accent bg-accent/12" },
+  remove: { verb: "Removed", icon: Minus, tone: "text-bad bg-bad/12" },
+};
+
+/** What apt was asked for, e.g. "install -y ./Txio_1.0.1_amd64.deb vlc" → ["txio", "vlc"]. */
+function requested(h: HistoryEntry): string[] {
+  const words = (h.command ?? "").split(/\s+/);
+  const verb = words.findIndex((w) => /^(install|reinstall|remove|purge|upgrade|full-upgrade|dist-upgrade|autoremove)$/.test(w));
+  if (verb < 0) return [];
+  const out: string[] = [];
+  for (let i = verb + 1; i < words.length; i++) {
+    const w = words[i];
+    if (!w) continue;
+    if (w === "-o") {
+      i++;
+      continue;
+    }
+    if (w.startsWith("-")) continue;
+    // A .deb file: its name before the version, matched to the package it installed.
+    const name = w.endsWith(".deb") ? (w.split("/").pop() ?? w).split("_")[0] : w.replace(/[:=].*$/, "");
+    out.push(h.packages.find((p) => p.toLowerCase() === name.toLowerCase()) ?? name.toLowerCase());
+  }
+  return out;
+}
+
+function kindOf(h: HistoryEntry): HistoryKind {
+  const a = h.action.toLowerCase();
+  return a.startsWith("remove") || a.startsWith("purge") ? "remove" : a.startsWith("install") ? "install" : a.includes("upgrade") ? "upgrade" : "install";
+}
+
+const listNames = (n: string[]) => (n.length <= 1 ? n.join("") : n.length === 2 ? `${n[0]} and ${n[1]}` : `${n.slice(0, 2).join(", ")} and ${n.length - 2} more`);
+
+function dayLabel(date: string): string {
+  const d = new Date(date.replace(" ", "T"));
+  if (Number.isNaN(d.getTime())) return date.slice(0, 10);
+  const today = new Date();
+  const diff = Math.round((new Date(today.toDateString()).getTime() - new Date(d.toDateString()).getTime()) / 86400000);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return d.toLocaleDateString(undefined, { weekday: diff < 7 ? "long" : undefined, day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
+}
+
+/** apt's history as a timeline: one plain sentence per change, grouped by day. */
 function History() {
   const { data, error } = usePoll(api.pkgHistory, { interval: null });
+  const [show, setShow] = useState<"all" | HistoryKind>("all");
+  const [q, setQ] = useState("");
+  const [open, setOpen] = useState<number | null>(null);
+
+  const rows = useMemo(
+    () =>
+      (data ?? []).map((h, i) => {
+        const asked = requested(h);
+        const main = asked.length ? asked : h.packages.slice(0, 1);
+        return { h, i, kind: kindOf(h), main, extra: Math.max(0, h.packages.length - main.length) };
+      }),
+    [data],
+  );
+  const counts = useMemo(() => {
+    const c = { all: rows.length, install: 0, upgrade: 0, remove: 0 };
+    for (const r of rows) c[r.kind]++;
+    return c;
+  }, [rows]);
+  const match = matcher(q);
+  const shown = rows.filter((r) => (show === "all" || r.kind === show) && match(r.h.command, ...r.h.packages));
+  // Consecutive rows of the same day share one heading.
+  const days: { day: string; items: typeof shown }[] = [];
+  for (const r of shown) {
+    const day = dayLabel(r.h.date);
+    if (days[days.length - 1]?.day !== day) days.push({ day, items: [] });
+    days[days.length - 1].items.push(r);
+  }
+
   if (error) return <Notice tone="warn">{error}</Notice>;
   if (!data) return <Skeleton />;
   if (!data.length) return <Empty>No APT history on this system.</Empty>;
   return (
-    <ul className="divide-y divide-line-soft rounded-lg border border-line bg-surface">
-      {data.map((h, i) => (
-        <li key={i} className="px-4 py-2.5">
-          <div className="flex items-baseline gap-3">
-            <span className="font-medium">{h.action || "Command"}</span>
-            <span className="text-meta text-fg-3">{h.packages.length} packages</span>
-            <span className="num ml-auto text-meta text-fg-3">{h.date}</span>
-          </div>
-          {h.command && <div className="selectable truncate font-mono text-meta text-fg-2">{h.command}</div>}
-          <div className="selectable mt-0.5 line-clamp-2 font-mono text-meta text-fg-3">{h.packages.join(", ")}</div>
-        </li>
-      ))}
-    </ul>
+    <div>
+      <FilterBar>
+        <SearchField value={q} onChange={setQ} placeholder="Find a package or command" />
+        <Segmented
+          label="Kind of change"
+          value={show}
+          onChange={setShow}
+          options={[
+            { value: "all", label: "All", count: counts.all },
+            { value: "install", label: "Installs", count: counts.install },
+            { value: "upgrade", label: "Updates", count: counts.upgrade },
+            { value: "remove", label: "Removals", count: counts.remove },
+          ]}
+        />
+      </FilterBar>
+      {!shown.length && <NoMatches query={q} noun="changes" onClear={() => { setQ(""); setShow("all"); }} />}
+      <div className="space-y-6">
+        {days.map(({ day, items }) => (
+          <section key={day + items[0].i}>
+            <h3 className="mb-2 px-1 text-meta font-medium text-fg-3">{day}</h3>
+            <ol className="overflow-hidden rounded-lg border border-line bg-surface">
+              {items.map(({ h, i, kind, main, extra }) => {
+                const look = KIND_LOOK[kind];
+                const expanded = open === i;
+                return (
+                  <li key={i} className="border-t border-line-soft first:border-t-0">
+                    <button type="button" onClick={() => setOpen(expanded ? null : i)} aria-expanded={expanded} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-hover">
+                      <span className={cx("grid size-7 shrink-0 place-items-center rounded-full", look.tone)}>
+                        <look.icon className="size-3.5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">
+                          <span className="text-fg-2">{look.verb} </span>
+                          <span className="font-medium">{listNames(main)}</span>
+                        </span>
+                        {h.requestedBy && <span className="block truncate text-meta text-fg-3">by {h.requestedBy}</span>}
+                      </span>
+                      {extra > 0 && <span className="num shrink-0 rounded-full bg-raised px-2 py-0.5 text-meta text-fg-3">+{extra} {extra === 1 ? "dependency" : "dependencies"}</span>}
+                      <span className="num w-12 shrink-0 text-right font-mono text-meta text-fg-3">{h.date.slice(11, 16)}</span>
+                      <ChevronRight className={cx("size-4 shrink-0 text-fg-3 transition-transform", expanded && "rotate-90")} />
+                    </button>
+                    {expanded && (
+                      <div className="border-t border-line-soft bg-bg/40 px-4 py-3 pl-14">
+                        {h.command && <code className="selectable block rounded-md bg-raised px-2.5 py-1.5 font-mono text-meta break-all text-fg-2">{h.command}</code>}
+                        <div className="mt-2.5 mb-1.5 text-meta text-fg-3">{h.packages.length === 1 ? "1 package" : `${h.packages.length} packages`} · {h.action}</div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {h.packages.map((p) => (
+                            <span key={p} className={cx("selectable rounded px-1.5 py-0.5 font-mono text-meta", main.includes(p) ? "bg-accent/12 text-fg" : "bg-raised text-fg-2")}>
+                              {p}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </div>
   );
 }
 

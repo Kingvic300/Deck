@@ -34,6 +34,20 @@ export default function CommandCenter() {
             <Kbd>Enter</Kbd>
             <span className="text-fg-2">Pick a result</span>
           </li>
+          <li className="flex items-center gap-3">
+            <span className="flex gap-1">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>F</Kbd>
+            </span>
+            <span className="text-fg-2">Jump to the filter box on the page you are on</span>
+          </li>
+          <li className="flex items-center gap-3">
+            <span className="flex gap-1">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>B</Kbd>
+            </span>
+            <span className="text-fg-2">Pin the sidebar open, or back to icons that open on hover</span>
+          </li>
         </ul>
       </Panel>
       <div className="mt-4">

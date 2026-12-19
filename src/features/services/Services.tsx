@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouteParams } from "../../hooks/useRoute";
 import { Play, RotateCw, Square, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
@@ -13,11 +14,17 @@ type Tab = "services" | "timers" | "boot";
 
 export default function Services() {
   const [tab, setTab] = useState<Tab>("services");
+  // Opened from another page: #/services?unit=ssh.service or ?q=docker.
+  const [seed, setSeed] = useState<{ q: string; unit: string | null; n: number }>({ q: "", unit: null, n: 0 });
+  useRouteParams((p) => {
+    setTab("services");
+    setSeed((s) => ({ q: p.q ?? p.unit ?? "", unit: p.unit ?? null, n: s.n + 1 }));
+  });
   return (
     <div>
       <PageHeader title="Services" subtitle="systemd units on this machine. Changing system services asks for your password." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "services", label: "Services" }, { id: "timers", label: "Timers" }, { id: "boot", label: "Boot time" }]} />
-      {tab === "services" && <ServiceList />}
+      {tab === "services" && <ServiceList key={seed.n} initialQuery={seed.q} openUnit={seed.unit} />}
       {tab === "timers" && <Timers />}
       {tab === "boot" && <BootTab />}
     </div>
@@ -26,14 +33,22 @@ export default function Services() {
 
 const stateTone = (s: Service) => (s.active === "failed" ? "text-bad" : s.active === "active" ? "text-ok" : "text-fg-3");
 
-function ServiceList() {
+function ServiceList({ initialQuery = "", openUnit = null }: { initialQuery?: string; openUnit?: string | null }) {
   const [user, setUser] = useState(false);
   const { data, error, loading, refresh } = usePoll(() => api.services(user), { interval: null, deps: [user] });
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQuery);
   const [filter, setFilter] = useState<"all" | "running" | "failed" | "enabled" | "disabled">("all");
   const [sel, setSel] = useState<Service | null>(null);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Open the unit a link asked for once the list has loaded ("ssh" also finds "ssh.service").
+  const [want, setWant] = useState(openUnit);
+  useEffect(() => {
+    if (!want || !data) return;
+    const s = data.find((x) => x.unit === want || x.unit === `${want}.service`);
+    if (s) setSel(s);
+    setWant(null);
+  }, [want, data]);
 
   // The counts on the choices follow the search, so each says what picking it would show.
   const { list, counts } = useMemo(() => {

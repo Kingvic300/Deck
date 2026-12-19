@@ -1,10 +1,15 @@
 // One folder view with its own history, selection and dialogs. The file manager shows one or
 // two of these (dual pane) per tab.
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as RMouseEvent } from "react";
+import { trashWithUndo } from "../../utils/trash";
 import {
   ArrowLeft, ArrowRight, ArrowUp, Archive, ChevronRight, ClipboardPaste, Copy, ExternalLink, Eye, EyeOff, FilePlus, FolderInput, FolderOpen, FolderPlus, Info,
   LayoutGrid, List, PackageOpen, Pencil, RefreshCw, Scissors, Trash2, X, Disc,
+  Home as HomeIcon,
+  ShieldCheck,
 } from "lucide-react";
+import { navigate } from "../../hooks/useRoute";
+import { useEnvironment } from "../../stores/environment";
 import { BatchRename } from "./BatchRename";
 import { api, errorMessage } from "../../services/api";
 import { useSettings } from "../../stores/settings";
@@ -12,16 +17,16 @@ import { cx, Skeleton } from "../../components/ui";
 import { NoMatches, SearchField } from "../../components/Filters";
 import { matcher } from "../../utils/filter";
 import { openFile } from "./tabs";
-import { ConfirmDialog, PromptDialog } from "../../components/dialog";
+import { PromptDialog } from "../../components/dialog";
 import { bytes, fmtDate } from "../../utils/format";
 import type { FileEntry, Listing } from "../../types/system";
 import { iconFor, isDirLike, typeLabel } from "./icons";
 import { PropertiesPanel } from "./Properties";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
-import { QuickLook, Thumbnail } from "./Media";
+import { FolderThumb, QuickLook, Thumbnail } from "./Media";
 
 type SortKey = "name" | "size" | "modified" | "type";
-type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "batch-rename"; paths: string[] } | { kind: "trash"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
+type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "batch-rename"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
 
 /** Copy/cut buffer shared by every pane and tab. */
 let clipboard: { paths: string[]; cut: boolean } | null = null;
@@ -52,6 +57,7 @@ export function Pane({
   onChanged,
   refreshKey,
   otherPanePath,
+  trailing,
 }: {
   initialPath: string;
   request: NavRequest;
@@ -59,6 +65,8 @@ export function Pane({
   onFocus: () => void;
   onPath: (p: string) => void;
   onChanged: () => void;
+  /** Extra buttons at the end of this pane's toolbar (new tab, dual pane). */
+  trailing?: React.ReactNode;
   /** Changes whenever any pane modified files, so every pane reloads. */
   refreshKey: number;
   /** Folder shown in the other pane, for "Copy to other pane". */
@@ -185,7 +193,13 @@ export function Pane({
     if (c.cut) clipboard = null;
     transfer(c.paths, listing.path, c.cut);
   };
-  const askTrash = () => selectedEntries.length && setDialog({ kind: "trash", paths: selectedEntries.map((e) => e.path) });
+  // Straight to the Trash with an Undo toast; nothing is lost, so no question first.
+  const askTrash = () => {
+    if (!selectedEntries.length) return;
+    const paths = selectedEntries.map((e) => e.path);
+    setSelected(new Set());
+    trashWithUndo(paths, onChanged).catch((e) => setError(errorMessage(e)));
+  };
 
   const click = (e: RMouseEvent, entry: FileEntry) => {
     const next = new Set(e.ctrlKey ? selected : []);
@@ -232,6 +246,7 @@ export function Pane({
       { label: "Open with default app", icon: ExternalLink, run: () => run(() => api.open(entry.path)), hidden: many || isDirLike(entry) },
       { label: "Rename…", icon: Pencil, run: () => setDialog({ kind: "rename", entry }), hidden: many, shortcut: "F2" },
       { label: `Rename ${selected.size} items…`, icon: Pencil, run: () => setDialog({ kind: "batch-rename", paths }), hidden: !many || !listing?.writable, shortcut: "F2" },
+      { label: "Open in sandbox", icon: ShieldCheck, run: () => navigate("terminal", { sandbox: paths.join("\n") }) },
       { label: "Mount disk image", icon: Disc, run: () => run(() => api.imageMount(entry.path).then((dir) => go(dir)), `Mounted “${entry.name}” (read-only).`), hidden: many || !/\.(iso|img)$/i.test(entry.name) },
       { label: "Copy", icon: Copy, run: () => copy(false), shortcut: "Ctrl C" },
       { label: "Cut", icon: Scissors, run: () => copy(true), shortcut: "Ctrl X" },
@@ -287,7 +302,11 @@ export function Pane({
     e.preventDefault();
   };
 
+  const { env } = useEnvironment();
   const crumbs = listing ? listing.path.split("/").filter(Boolean) : [];
+  const home = env?.home ?? null;
+  const homeDepth = home ? home.split("/").filter(Boolean).length : 0;
+  const underHome = !!home && !!listing && (listing.path === home || listing.path.startsWith(`${home}/`));
   const SortHead = ({ k, label, className }: { k: SortKey; label: string; className?: string }) => (
     <button
       type="button"
@@ -321,7 +340,7 @@ export function Pane({
   return (
     <div className={cx("flex min-w-0 flex-1 flex-col", focused ? "" : "opacity-90")} onKeyDown={onKey} onMouseDownCapture={onFocus}>
       {/* Toolbar */}
-      <div className={cx("flex h-11 shrink-0 items-center gap-1 border-b px-2", focused ? "border-line" : "border-line-soft")}>
+      <div className={cx("flex h-12 shrink-0 items-center gap-1 border-b px-3", focused ? "border-line" : "border-line-soft")}>
         <Tool label="Back (Alt ←)" onClick={goBack} disabled={!back.length}>
           <ArrowLeft />
         </Tool>
@@ -331,22 +350,30 @@ export function Pane({
         <Tool label="Up (Backspace)" onClick={goUp} disabled={!listing?.parent}>
           <ArrowUp />
         </Tool>
-        <nav className="ml-1 flex min-w-0 flex-1 items-center overflow-hidden font-mono text-meta" aria-label="Path">
-          <button type="button" onClick={() => go("/")} className="shrink-0 rounded px-1.5 py-1 text-fg-2 hover:bg-hover hover:text-fg">
-            /
-          </button>
+        <nav className="ml-2 flex min-w-0 flex-1 items-center overflow-hidden" aria-label="Path">
+          {/* Inside your home the path starts at Home, not at /home/you. */}
+          {underHome ? (
+            <button type="button" onClick={() => go(home!)} title={home!} className={cx("flex shrink-0 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-hover", crumbs.length === homeDepth ? "font-medium text-fg" : "text-fg-2 hover:text-fg")}>
+              <HomeIcon className="size-3.5" /> Home
+            </button>
+          ) : (
+            <button type="button" onClick={() => go("/")} title="The whole computer (/)" className="shrink-0 rounded px-1.5 py-1 text-fg-2 hover:bg-hover hover:text-fg">
+              Computer
+            </button>
+          )}
           {crumbs.map((c, i) => {
+            if (underHome && i < homeDepth) return null;
             const target = "/" + crumbs.slice(0, i + 1).join("/");
             const last = i === crumbs.length - 1;
             return (
               <span key={target} className={cx("flex min-w-0 items-center", !last && "shrink")}>
-                {i > 0 && <ChevronRight className="size-3 shrink-0 text-fg-3" />}
+                <ChevronRight className="size-3.5 shrink-0 text-fg-3" />
                 <button
                   type="button"
                   onClick={() => go(target)}
                   onDragOver={(ev) => dragOver(ev, target)}
                   onDrop={(ev) => drop(ev, target)}
-                  className={cx("truncate rounded px-1.5 py-1 hover:bg-hover", last ? "text-fg" : "text-fg-2 hover:text-fg", dropTarget === target && "bg-accent/14")}
+                  className={cx("truncate rounded px-1.5 py-1 hover:bg-hover", last ? "font-medium text-fg" : "text-fg-2 hover:text-fg", dropTarget === target && "bg-accent/14")}
                 >
                   {c}
                 </button>
@@ -367,6 +394,8 @@ export function Pane({
         <Tool label="Properties and preview" pressed={showProps} onClick={() => setShowProps((s) => !s)}>
           <Info />
         </Tool>
+        {trailing && <span className="mx-1 h-5 w-px bg-line" aria-hidden />}
+        {trailing}
       </div>
 
       {error && (
@@ -426,7 +455,7 @@ export function Pane({
                       {...rowProps(e)}
                       className={cx("cursor-default", dropTarget === e.path ? "bg-accent/24" : sel ? "bg-accent/14" : "hover:bg-hover", (e.hidden || cut) && "opacity-60")}
                     >
-                      <td className="py-1 pl-4">
+                      <td className="py-1.5 pl-4">
                         <span className="flex min-w-0 items-center gap-2.5">
                           <Icon className={cx("size-4 shrink-0", isDirLike(e) ? "text-accent" : "text-fg-3")} />
                           <span className="truncate">{e.name}</span>
@@ -434,8 +463,9 @@ export function Pane({
                         </span>
                       </td>
                       <td className="pr-4 text-right text-fg-2">{isDirLike(e) ? "" : bytes(e.size)}</td>
-                      <td className="text-fg-2">{fmtDate(e.modified)}</td>
-                      <td className="truncate pr-4 text-fg-3">{typeLabel(e)}</td>
+                      <td className="text-fg-3">{fmtDate(e.modified)}</td>
+                      {/* Folders already say so with their icon; the type only helps for files. */}
+                      <td className="truncate pr-4 text-fg-3">{isDirLike(e) ? "" : typeLabel(e)}</td>
                     </tr>
                   );
                 })}
@@ -453,7 +483,7 @@ export function Pane({
                     {...rowProps(e)}
                     className={cx("flex cursor-default flex-col items-center gap-1.5 rounded-md p-2 text-center", dropTarget === e.path ? "bg-accent/24" : sel ? "bg-accent/14" : "hover:bg-hover", e.hidden && "opacity-60")}
                   >
-                    <Thumbnail entry={e} fallback={<Icon className={cx("size-8", isDirLike(e) ? "text-accent" : "text-fg-3")} strokeWidth={1.5} />} />
+                    {isDirLike(e) ? <FolderThumb entry={e} /> : <Thumbnail entry={e} fallback={<Icon className="size-8 text-fg-3" strokeWidth={1.5} />} />}
                     <span className="line-clamp-2 w-full text-meta break-all">{e.name}</span>
                   </li>
                 );
@@ -552,24 +582,6 @@ export function Pane({
             await api.archive(dialog.paths, listing.path, name);
             setNotice(`Created “${name}”.`);
             onChanged();
-          }}
-        />
-      )}
-      {dialog?.kind === "trash" && (
-        <ConfirmDialog
-          title={dialog.paths.length === 1 ? "Move to Trash?" : `Move ${dialog.paths.length} items to Trash?`}
-          body={
-            <>
-              {dialog.paths.length === 1 ? <span className="font-mono text-meta break-all">{dialog.paths[0]}</span> : `${dialog.paths.length} items`} will go to the Trash. You can restore{" "}
-              {dialog.paths.length === 1 ? "it" : "them"} from there.
-            </>
-          }
-          confirm="Move to Trash"
-          onClose={() => setDialog(null)}
-          onConfirm={() => {
-            const n = dialog.paths.length;
-            setSelected(new Set());
-            run(() => api.trash(dialog.paths), `Moved ${n === 1 ? "1 item" : `${n} items`} to Trash.`);
           }}
         />
       )}

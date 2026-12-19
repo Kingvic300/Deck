@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouteParams } from "../../hooks/useRoute";
 import { ChevronDown, ChevronRight, ListTree, Pause, Play, Skull, Square, User, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
@@ -16,12 +17,39 @@ import { Spark } from "../dashboard/charts";
 type SortKey = "name" | "pid" | "user" | "cpu" | "memory" | "threads";
 const COLS: { key: SortKey; label: string; right?: boolean; w?: string }[] = [
   { key: "name", label: "Name" },
-  { key: "pid", label: "PID", right: true, w: "w-20" },
-  { key: "user", label: "User", w: "w-28 pl-3" },
-  { key: "cpu", label: "CPU", right: true, w: "w-20" },
-  { key: "memory", label: "Memory", right: true, w: "w-24" },
+  { key: "cpu", label: "CPU", right: true, w: "w-36" },
+  { key: "memory", label: "Memory", right: true, w: "w-36" },
   { key: "threads", label: "Threads", right: true, w: "w-20" },
+  { key: "user", label: "User", w: "w-32 pl-5" },
+  { key: "pid", label: "PID", right: true, w: "w-20" },
 ];
+
+/** The arguments after the program, so the name column says what each process is doing. */
+function args(p: ProcessRow): string {
+  const c = p.command.trim();
+  if (!c) return "";
+  const [first, ...rest] = c.split(/\s+/);
+  const base = first.split("/").pop() ?? first;
+  // A path that adds nothing beyond the name is noise; keep it only when it says more. Two
+  // arguments say what it is (a script, a profile, a --type); the rest is in the tooltip.
+  if (!rest.length) return base === p.name ? "" : c;
+  return rest.slice(0, 2).map((a) => (a.length > 48 ? `${a.slice(0, 47)}…` : a)).join(" ");
+}
+
+/** A value with a thin bar under it: how much of the machine this process takes. */
+function BarCell({ text, value, warn }: { text: string; value: number; warn?: boolean }) {
+  const v = Math.max(0, Math.min(100, value));
+  return (
+    <td className="pl-4 text-right">
+      <div className={cx("font-mono", warn ? "text-warn" : v < 0.05 ? "text-fg-3" : "text-fg")}>{text}</div>
+      {v >= 0.5 && (
+        <div className="mt-0.5 flex h-0.5 justify-end">
+          <div className={cx("h-full rounded-full", warn ? "bg-warn" : "bg-accent/60")} style={{ width: `${Math.max(3, v)}%` }} />
+        </div>
+      )}
+    </td>
+  );
+}
 
 export default function Processes() {
   const { env } = useEnvironment();
@@ -35,6 +63,13 @@ export default function Processes() {
   const [sel, setSel] = useState<number | null>(null);
   const [confirm, setConfirm] = useState<ProcessRow | null>(null);
   const [msg, setMsg] = useState<{ tone: "info" | "warn"; text: string } | null>(null);
+  // Opened from another page: #/processes?pid=123 or ?q=nginx.
+  useRouteParams((p) => {
+    if (p.pid) {
+      setQuery(p.pid);
+      setSel(Number(p.pid));
+    } else if (p.q != null) setQuery(p.q);
+  });
   // Per-process history while the page is open.
   const hist = useRef(new Map<number, { cpu: number; mem: number }[]>());
 
@@ -84,6 +119,10 @@ export default function Processes() {
   const selected = rows.find((r) => r.pid === sel) ?? null;
   const totalCpu = rows.reduce((s, r) => s + r.cpu, 0);
   const ncpu = metrics?.cpu.cores.length || 1;
+  const ram = metrics?.memory.total || 0;
+  const busiest = rows.reduce<ProcessRow | null>((b, r) => (!b || r.cpu > b.cpu ? r : b), null);
+  const hungriest = rows.reduce<ProcessRow | null>((b, r) => (!b || r.memory > b.memory ? r : b), null);
+  const running = rows.filter((r) => r.status === "Runnable").length;
 
   const send = async (p: ProcessRow, signal: "TERM" | "KILL" | "STOP" | "CONT") => {
     try {
@@ -99,6 +138,18 @@ export default function Processes() {
   return (
     <div className="flex h-full min-h-0">
       <div className="flex min-w-0 flex-1 flex-col">
+        {/* What the machine is doing, before the list of who is doing it. */}
+        <div className="grid shrink-0 grid-cols-2 border-b border-line md:grid-cols-4">
+          <Summary label="Processes" value={String(rows.length)} hint={`${running} running now`} />
+          <Summary label="CPU in use" value={percent(totalCpu / ncpu)} hint={`${ncpu} threads`} warn={totalCpu / ncpu > 85} />
+          <Summary label="Memory in use" value={metrics ? bytes(metrics.memory.used) : "—"} hint={ram && metrics ? `${percent((metrics.memory.used / ram) * 100)} of ${bytes(ram)}` : undefined} warn={!!ram && !!metrics && metrics.memory.used / ram > 0.9} />
+          <Summary
+            label="Busiest"
+            value={busiest ? busiest.name : "—"}
+            hint={busiest && hungriest ? `${percent(busiest.cpu / ncpu, 1)} CPU · most memory: ${hungriest.name}` : undefined}
+            onClick={busiest ? () => setSel(busiest.pid) : undefined}
+          />
+        </div>
         <div className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
           <SearchField value={query} onChange={setQuery} placeholder="Filter by name, command or PID" />
           <FilterChip pressed={mine} onChange={setMine}>
@@ -107,9 +158,7 @@ export default function Processes() {
           <FilterChip pressed={tree} onChange={setTree}>
             <ListTree /> Tree
           </FilterChip>
-          <span className="num ml-auto text-meta text-fg-3">
-            {visible.length === rows.length ? rows.length : `${visible.length} of ${rows.length}`} processes · {percent(totalCpu / ncpu)} CPU in total
-          </span>
+          <span className="num ml-auto text-meta text-fg-3">{visible.length === rows.length ? `${rows.length} processes` : `${visible.length} of ${rows.length} processes`}</span>
         </div>
         {error && (
           <div className="p-3">
@@ -134,7 +183,7 @@ export default function Processes() {
             <thead className="sticky top-0 z-10 bg-bg text-meta text-fg-3">
               <tr>
                 {COLS.map((c) => (
-                  <th key={c.key} className={cx("border-b border-line py-1.5 font-normal first:pl-4 last:pr-4", c.w, c.right ? "text-right" : "text-left")}>
+                  <th key={c.key} className={cx("border-b border-line py-2 font-normal first:pl-4 last:pr-4", c.w, c.right ? "text-right" : "text-left", sort.key === c.key && "text-fg-2")}>
                     <button
                       type="button"
                       onClick={() => setSort((s) => ({ key: c.key, dir: s.key === c.key ? (-s.dir as 1 | -1) : c.key === "name" || c.key === "user" ? 1 : -1 }))}
@@ -148,9 +197,10 @@ export default function Processes() {
             </thead>
             <tbody>
               {visible.map(({ p, depth, kids }) => (
-                <tr key={p.pid} onClick={() => setSel(p.pid)} className={cx("cursor-default", sel === p.pid ? "bg-accent/14" : "hover:bg-hover")}>
-                  <td className="py-1 pl-4">
-                    <span className="flex min-w-0 items-center gap-1" style={{ paddingLeft: depth * 14 }}>
+                <tr key={p.pid} onClick={() => setSel(p.pid)} className={cx("group cursor-default", sel === p.pid ? "bg-accent/12" : "hover:bg-hover")}>
+                  <td className="relative max-w-0 py-1.5 pl-4">
+                    {sel === p.pid && <span className="absolute inset-y-1 left-0 w-0.5 rounded-full bg-accent" />}
+                    <span className="flex min-w-0 items-center gap-1.5" style={{ paddingLeft: depth * 16 }}>
                       {tree && !query && (kids ? (
                         <button
                           type="button"
@@ -162,25 +212,31 @@ export default function Processes() {
                             else n.add(p.pid);
                             setCollapsed(n);
                           }}
-                          className="text-fg-3 hover:text-fg"
+                          className="shrink-0 text-fg-3 hover:text-fg"
                         >
                           {collapsed.has(p.pid) ? <ChevronRight className="size-3.5" /> : <ChevronDown className="size-3.5" />}
                         </button>
                       ) : (
-                        <span className="w-3.5" />
+                        <span className="w-3.5 shrink-0" />
                       ))}
-                      <span className="truncate" title={p.command}>
-                        {p.name}
-                      </span>
-                      {p.status === "Stop" && <span className="text-meta text-warn">paused</span>}
-                      {p.status === "Zombie" && <span className="text-meta text-fg-3">zombie</span>}
+                      <span className={cx("size-1.5 shrink-0 rounded-full", p.status === "Runnable" ? "bg-ok" : p.status === "Stopped" ? "bg-warn" : p.status === "Zombie" ? "bg-bad" : "bg-line-strong")} title={p.status} />
+                      <span className={cx("shrink-0 font-medium", p.status === "Zombie" && "text-fg-3")}>{p.name}</span>
+                      {p.status === "Stopped" && <span className="shrink-0 rounded bg-warn/12 px-1 text-meta text-warn">paused</span>}
+                      {p.status === "Zombie" && <span className="shrink-0 rounded bg-raised px-1 text-meta text-fg-3">zombie</span>}
+                      {!p.command.trim() ? (
+                        <span className="shrink-0 rounded bg-raised px-1 text-meta text-fg-3">kernel</span>
+                      ) : (
+                        <span className="min-w-0 truncate text-meta text-fg-3/80" title={p.command}>
+                          {args(p)}
+                        </span>
+                      )}
                     </span>
                   </td>
-                  <td className="text-right font-mono text-fg-2">{p.pid}</td>
-                  <td className="truncate pl-3 text-fg-2">{p.user}</td>
-                  <td className={cx("text-right", p.cpu / ncpu > 50 && "text-warn")}>{percent(p.cpu / ncpu, 1)}</td>
-                  <td className="text-right">{bytes(p.memory)}</td>
-                  <td className="pr-4 text-right text-fg-2">{p.threads}</td>
+                  <BarCell text={percent(p.cpu / ncpu, 1)} value={p.cpu / ncpu} warn={p.cpu / ncpu > 50} />
+                  <BarCell text={bytes(p.memory)} value={ram ? (p.memory / ram) * 100 : 0} />
+                  <td className="text-right font-mono text-fg-2">{p.threads}</td>
+                  <td className={cx("truncate pl-5", p.user === "root" ? "text-fg-3" : "text-fg-2")}>{p.user}</td>
+                  <td className="pr-4 text-right font-mono text-meta text-fg-3">{p.pid}</td>
                 </tr>
               ))}
             </tbody>
@@ -210,6 +266,24 @@ export default function Processes() {
         />
       )}
     </div>
+  );
+}
+
+function Summary({ label, value, hint, warn, onClick }: { label: string; value: string; hint?: string; warn?: boolean; onClick?: () => void }) {
+  const body = (
+    <>
+      <div className="text-meta text-fg-3">{label}</div>
+      <div className={cx("num truncate text-title font-semibold", warn && "text-warn")}>{value}</div>
+      {hint && <div className="num truncate text-meta text-fg-3">{hint}</div>}
+    </>
+  );
+  const cls = "min-w-0 border-line px-4 py-2.5 text-left md:border-r md:last:border-r-0";
+  return onClick ? (
+    <button type="button" onClick={onClick} title="Show details" className={cx(cls, "hover:bg-hover")}>
+      {body}
+    </button>
+  ) : (
+    <div className={cls}>{body}</div>
   );
 }
 
@@ -253,7 +327,7 @@ function ProcessPanel({
         <Button onClick={() => onSignal(p, "TERM")} title="SIGTERM: ask the process to exit cleanly">
           <Square /> End
         </Button>
-        {p.status === "Stop" ? (
+        {p.status === "Stopped" ? (
           <Button onClick={() => onSignal(p, "CONT")} title="SIGCONT">
             <Play /> Resume
           </Button>

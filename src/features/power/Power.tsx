@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Moon, Snowflake } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, errorMessage } from "../../services/api";
@@ -7,6 +7,7 @@ import { useMetrics } from "../../stores/metrics";
 import { Button, cx, Empty, KV, Notice, PageHeader, Panel, Readout } from "../../components/ui";
 import { Select } from "../../components/Select";
 import { ConfirmDialog } from "../../components/dialog";
+import { PROFILE_EVENT } from "../../components/PowerMode";
 import { percent } from "../../utils/format";
 import type { ScreenTimeouts } from "../../types/system";
 
@@ -19,6 +20,14 @@ const MINUTES = [0, 1, 2, 5, 10, 15, 20, 30, 45, 60, 120];
 
 export default function Power() {
   const { data, error, refresh } = usePoll(api.power, { interval: null });
+  // The chosen profile shows as active at once; it goes back if the daemon refuses.
+  const [picked, setPicked] = useState<string | null>(null);
+  const activeProfile = picked ?? data?.activeProfile;
+  // The top bar switcher changes the profile too.
+  useEffect(() => {
+    window.addEventListener(PROFILE_EVENT, refresh);
+    return () => window.removeEventListener(PROFILE_EVENT, refresh);
+  }, [refresh]);
   const m = useMetrics();
   const [hours, setHours] = useState(24);
   const hist = usePoll(() => api.batteryHistory(hours), { interval: 300000, deps: [hours] });
@@ -90,14 +99,17 @@ export default function Power() {
                   key={p}
                   type="button"
                   role="radio"
-                  aria-checked={data.activeProfile === p}
-                  onClick={() =>
+                  aria-checked={activeProfile === p}
+                  onClick={() => {
+                    setPicked(p);
                     api
                       .setProfile(p)
                       .then(() => refresh())
+                      .then(() => window.dispatchEvent(new Event(PROFILE_EVENT)))
                       .catch((e) => setMsg({ tone: "warn", text: errorMessage(e) }))
-                  }
-                  className={cx("block w-full rounded-md border px-3 py-2 text-left", data.activeProfile === p ? "border-accent bg-accent/10" : "border-line hover:bg-hover")}
+                      .finally(() => setPicked(null));
+                  }}
+                  className={cx("block w-full rounded-md border px-3 py-2 text-left", activeProfile === p ? "border-accent bg-accent/10" : "border-line hover:bg-hover")}
                 >
                   <div className="font-medium capitalize">{p.replace("-", " ")}</div>
                   <div className="text-meta text-fg-3">{PROFILE_TEXT[p]}</div>

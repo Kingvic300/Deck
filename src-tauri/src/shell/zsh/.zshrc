@@ -12,3 +12,8 @@ fi
 autoload -Uz add-zsh-hook && add-zsh-hook chpwd __deck_record
 if [[ -n $_deck_user_zdotdir ]]; then export ZDOTDIR=$_deck_user_zdotdir; else unset ZDOTDIR; fi
 unset _deck_zdotdir _deck_user_zdotdir
+# Sandbox tab: say so in every prompt, so it is never mistaken for a real terminal.
+if [[ -n ${DECK_SANDBOX-} ]]; then
+  PROMPT='%F{yellow}[sandbox%(1j. %j jobs.)]%f %F{cyan}%~%f %# '
+  RPROMPT="%F{8}${DECK_SANDBOX}%f"
+fi

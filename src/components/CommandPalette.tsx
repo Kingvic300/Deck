@@ -121,9 +121,9 @@ export function CommandPalette({ onClose }: { onClose: () => void }) {
     }
     for (const a of cache.apps ?? []) out.push({ id: `app:${a.id}`, group: "Apps", label: a.name, hint: a.comment ?? undefined, icon: AppWindow, keywords: [a.exec ?? "", ...a.categories], run: () => api.launch(a.id) });
     for (const r of cache.rules ?? []) out.push({ id: `rule:${r.id}`, group: "Automation", label: `Run “${r.name}” now`, icon: Workflow, keywords: ["automation", "rule"], run: () => api.runRule(r.id) });
-    for (const p of cache.pkgs ?? []) out.push({ id: `pkg:${p.source}:${p.id}`, group: "Packages", label: p.name, hint: `${p.source} ${p.version}`, icon: Package, keywords: [p.summary], run: () => navigate("applications") });
-    for (const p of procs) out.push({ id: `proc:${p.pid}`, group: "Processes", label: `${p.name} (${p.pid})`, hint: `${p.user} · ${bytes(p.memory)}`, icon: ListTree, keywords: [p.command], run: () => navigate("processes") });
-    for (const s of socks.filter((x) => x.state === "LISTEN")) out.push({ id: `port:${s.protocol}:${s.localPort}:${s.inode}`, group: "Ports", label: `Port ${s.localPort} (${s.protocol})`, hint: s.process ? `${s.process}, PID ${s.pid}` : "another user’s process", icon: Network, keywords: [String(s.localPort), s.process ?? ""], run: () => navigate("network") });
+    for (const p of cache.pkgs ?? []) out.push({ id: `pkg:${p.source}:${p.id}`, group: "Packages", label: p.name, hint: `${p.source} ${p.version}`, icon: Package, keywords: [p.summary], run: () => navigate("applications", { pkg: p.name }) });
+    for (const p of procs) out.push({ id: `proc:${p.pid}`, group: "Processes", label: `${p.name} (${p.pid})`, hint: `${p.user} · ${bytes(p.memory)}`, icon: ListTree, keywords: [p.command], run: () => navigate("processes", { pid: p.pid }) });
+    for (const s of socks.filter((x) => x.state === "LISTEN")) out.push({ id: `port:${s.protocol}:${s.localPort}:${s.inode}`, group: "Ports", label: `Port ${s.localPort} (${s.protocol})`, hint: s.process ? `${s.process}, PID ${s.pid}` : "another user’s process", icon: Network, keywords: [String(s.localPort), s.process ?? ""], run: () => navigate("network", { tab: "ports", q: s.localPort }) });
     return out;
   }, [set, settings.theme, settings.disabledModules, procs, socks, cache.apps, cache.rules, cache.pkgs]); // eslint-disable-line react-hooks/exhaustive-deps
 

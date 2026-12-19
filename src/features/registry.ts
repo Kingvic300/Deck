@@ -25,7 +25,7 @@ export interface Module {
   /** System tools the module depends on; the page shows which are missing and how to install them. */
   needs?: string[];
   keywords?: string[];
-  page?: LazyExoticComponent<ComponentType>;
+  page?: LazyExoticComponent<ComponentType> & { preload?: () => Promise<unknown> };
 }
 
 export const SECTIONS = [
@@ -33,7 +33,8 @@ export const SECTIONS = [
   "Maintenance", "Personalization", "Utilities", "Settings",
 ] as const;
 
-const page = (load: () => Promise<{ default: ComponentType }>) => lazy(load);
+// The loader is kept beside the lazy page so a hover can fetch the code before the click.
+const page = (load: () => Promise<{ default: ComponentType }>) => Object.assign(lazy(load), { preload: load });
 
 export const MODULES: Module[] = [
   // Overview
@@ -109,6 +110,14 @@ export const MODULES: Module[] = [
 ];
 
 export const moduleById = (id: string) => MODULES.find((m) => m.id === id);
+
+/** Fetch a module's page code ahead of time (on hover), so opening it shows no loading state. */
+const preloaded = new Set<string>();
+export function preloadModule(id: string) {
+  if (preloaded.has(id)) return;
+  preloaded.add(id);
+  moduleById(id)?.page?.preload?.().catch(() => preloaded.delete(id));
+}
 
 export const STATUS_LABEL: Record<Status, string> = {
   planned: "Not started",

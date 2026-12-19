@@ -29,7 +29,7 @@ export function SearchField({ value, onChange, placeholder, hotkey = true, size 
     return () => window.removeEventListener("keydown", onKey);
   }, [hotkey]);
   return (
-    <label className={cx("flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 hover:bg-raised focus-within:border-accent focus-within:bg-surface", size === "sm" ? "h-7" : "h-8", className ?? "w-72")}>
+    <label className={cx("group flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 hover:bg-raised focus-within:border-accent focus-within:bg-surface", size === "sm" ? "h-7" : "h-8", className ?? "w-72")}>
       <Search className="size-3.5 shrink-0 text-fg-3" />
       <input
         ref={input}
@@ -49,6 +49,11 @@ export function SearchField({ value, onChange, placeholder, hotkey = true, size 
         autoComplete="off"
         className="w-full min-w-0 bg-transparent placeholder:text-fg-3 focus-visible:outline-none"
       />
+      {hotkey && !value && size === "md" && (
+        <kbd aria-hidden className="shrink-0 rounded border border-line px-1 font-sans text-meta leading-4 text-fg-3 group-focus-within:hidden">
+          Ctrl F
+        </kbd>
+      )}
       {value && (
         <button
           type="button"
