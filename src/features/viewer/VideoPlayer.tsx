@@ -350,7 +350,8 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
         src={src ?? undefined}
         autoPlay={autoPlay || startPlaying}
         loop={loop}
-        preload="metadata"
+        // "auto" for video so the first frame shows before play; audio only needs its length.
+        preload={audio ? "metadata" : "auto"}
         playsInline
         onWheel={compact ? undefined : (e) => e.deltaY && nudge(e.deltaY < 0 ? 0.05 : -0.05)}
         onClick={audio ? undefined : toggle}

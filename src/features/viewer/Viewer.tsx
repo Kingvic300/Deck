@@ -9,7 +9,7 @@ import { VideoPlayer } from "./VideoPlayer";
 import { PdfView } from "./PdfView";
 import { ArchiveView, CodeView, DocumentView, FontView, HexView, MarkdownView, SheetView, SlidesView } from "./Readers";
 
-/** `onOpen` lets the video player step to the previous or next file in the folder. */
+/** `onOpen` lets the image viewer and video player step to the previous or next file in the folder. */
 export function Viewer({ path, name, compact, autoPlay, onOpen }: { path: string; name: string; compact?: boolean; autoPlay?: boolean; onOpen?: (path: string) => void }) {
   const [v, setV] = useState<Viewable | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -38,7 +38,7 @@ export function Viewer({ path, name, compact, autoPlay, onOpen }: { path: string
 
   switch (v.kind) {
     case "image":
-      return <ImageView key={path} path={path} compact={compact} />;
+      return <ImageView key={path} path={path} compact={compact} onOpen={onOpen} />;
     case "video":
     case "audio":
       return <VideoPlayer path={path} name={name} audio={v.kind === "audio"} compact={compact} autoPlay={autoPlay} onOpen={onOpen} />;

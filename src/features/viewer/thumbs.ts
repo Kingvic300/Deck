@@ -1,4 +1,4 @@
-// Thumbnails Deck draws itself for files the backend has none for: a frame from a video, the
+// Thumbnails Deck draws itself for files the backend has none for: a video's first frame, the
 // first page of a PDF. They are saved to Deck's cache so each file is drawn once.
 import { api } from "../../services/api";
 import { openPdf } from "./pdf";
@@ -43,8 +43,8 @@ async function videoFrame(path: string): Promise<string> {
     };
     const timer = setTimeout(() => done(() => reject(new Error("timed out"))), 15000);
     v.onloadedmetadata = () => {
-      // A moment in rather than the first frame, which is often black.
-      v.currentTime = Number.isFinite(v.duration) ? Math.min(v.duration * 0.1, 3) : 0;
+      // Seeking to 0 makes the engine decode the first frame and fire "seeked".
+      v.currentTime = 0;
     };
     v.onseeked = () =>
       done(() => {

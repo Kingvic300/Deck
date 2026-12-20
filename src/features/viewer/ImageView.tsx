@@ -1,15 +1,16 @@
 // Image viewer: fits the window, zooms around the cursor with the wheel or keys, pans by
-// dragging, rotates, and shows transparency on a checkerboard.
+// dragging, rotates, and shows transparency on a checkerboard. In a file tab, the side arrows
+// (or the Left and Right keys) move through the other pictures in the same folder.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Maximize, Minus, Plus, RotateCw, Scan } from "lucide-react";
-import { api, assetUrl } from "../../services/api";
+import { ChevronLeft, ChevronRight, Maximize, Minus, Plus, RotateCw, Scan } from "lucide-react";
+import { api, assetUrl, MEDIA } from "../../services/api";
 import { cx } from "../../components/ui";
 
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
 /** Give it `key={path}`: a new file starts from a fresh state. Resetting in an effect instead
  *  loses the size of an image that loads before the effect runs, and leaves it invisible. */
-export function ImageView({ path, compact }: { path: string; compact?: boolean }) {
+export function ImageView({ path, compact, onOpen }: { path: string; compact?: boolean; onOpen?: (path: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState(() => assetUrl(path));
   const [failed, setFailed] = useState(false);
@@ -20,6 +21,24 @@ export function ImageView({ path, compact }: { path: string; compact?: boolean }
   const [rot, setRot] = useState(0);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number } | null>(null);
   const [fit, setFit] = useState(1);
+
+  // Other pictures in the folder, in name order, for the side arrows.
+  const [siblings, setSiblings] = useState<string[]>([]);
+  useEffect(() => {
+    if (!onOpen || compact) return;
+    let alive = true;
+    api
+      .list(path.slice(0, path.lastIndexOf("/")) || "/", false)
+      .then((l) => alive && setSiblings(l.entries.filter((e) => e.kind === "file" && MEDIA.image.test(e.name)).map((e) => e.path).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [path, compact, onOpen]);
+  const at = siblings.indexOf(path);
+  const prevFile = at > 0 ? siblings[at - 1] : null;
+  const nextFile = at >= 0 && at < siblings.length - 1 ? siblings[at + 1] : null;
+  const go = (p: string | null) => p && onOpen?.(p);
 
   // The scale that fits the image (rotated) inside the box, never enlarging small images.
   const measure = useCallback(() => {
@@ -64,6 +83,8 @@ export function ImageView({ path, compact }: { path: string; compact?: boolean }
       else if (e.key === "0") reset();
       else if (e.key === "1") zoomTo(1);
       else if (e.key.toLowerCase() === "r") setRot((r) => (r + 90) % 360);
+      else if (e.key === "ArrowLeft" && prevFile) go(prevFile);
+      else if (e.key === "ArrowRight" && nextFile) go(nextFile);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -111,9 +132,18 @@ export function ImageView({ path, compact }: { path: string; compact?: boolean }
         onPointerUp={() => (drag.current = null)}
       >
         {img}
+        {onOpen && siblings.length > 1 && (
+          <>
+            <Arrow side="left" file={prevFile} onClick={() => go(prevFile)} />
+            <Arrow side="right" file={nextFile} onClick={() => go(nextFile)} />
+          </>
+        )}
       </div>
       <div className="flex h-11 shrink-0 items-center gap-1 border-t border-line px-3 text-fg-2">
-        <span className="num font-mono text-meta text-fg-3">{natural ? `${natural.w} × ${natural.h} px` : ""}</span>
+        <span className="num font-mono text-meta text-fg-3">
+          {natural ? `${natural.w} × ${natural.h} px` : ""}
+          {at >= 0 && siblings.length > 1 ? ` · ${at + 1} of ${siblings.length}` : ""}
+        </span>
         <div className="ml-auto flex items-center gap-1">
           <Tool label="Zoom out (−)" onClick={() => zoomTo(current / 1.25)}>
             <Minus />
@@ -136,6 +166,27 @@ export function ImageView({ path, compact }: { path: string; compact?: boolean }
         </div>
       </div>
     </div>
+  );
+}
+
+function Arrow({ side, file, onClick }: { side: "left" | "right"; file: string | null; onClick: () => void }) {
+  const label = file ? `${side === "left" ? "Previous" : "Next"}: ${file.split("/").pop()} (${side === "left" ? "←" : "→"})` : side === "left" ? "No previous picture" : "No next picture";
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      disabled={!file}
+      onClick={onClick}
+      onPointerDown={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      className={cx(
+        "absolute top-1/2 grid size-10 -translate-y-1/2 place-items-center rounded-full bg-black/50 text-white backdrop-blur-sm transition-opacity hover:bg-black/70 disabled:pointer-events-none disabled:opacity-0 [&>svg]:size-6",
+        side === "left" ? "left-3" : "right-3",
+      )}
+    >
+      {side === "left" ? <ChevronLeft /> : <ChevronRight />}
+    </button>
   );
 }
 
