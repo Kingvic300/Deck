@@ -3,6 +3,7 @@ import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "
 import { rememberRoute, Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
 import { Toaster } from "../components/Toast";
+import { useDriveWatcher } from "../features/file-manager/drives";
 import { PageEnter } from "../components/Motion";
 import { CommandPalette, useCommandPalette } from "../components/CommandPalette";
 import { moduleById } from "../features/registry";
@@ -63,6 +64,7 @@ function ModuleOff({ label, onEnable }: { label: string; onEnable: () => void })
 export function Shell() {
   const route = useRoute();
   const palette = useCommandPalette();
+  useDriveWatcher();
   const mod = moduleById(route)!;
   const { settings, set } = useSettings();
   const off = settings.disabledModules.includes(mod.id);

@@ -8,6 +8,7 @@ import { cx } from "../../components/ui";
 import { bytes, ratio } from "../../utils/format";
 import type { BlockDevice, Place } from "../../types/system";
 import { NetworkPlaces } from "./Network";
+import { ejectable, flatten, isUsbDisk, mount, unmounted, useDisks } from "./drives";
 
 const PLACE_ICON: Record<string, LucideIcon> = {
   home: Home,
@@ -22,56 +23,6 @@ const PLACE_ICON: Record<string, LucideIcon> = {
 /** Mounts people browse: not the boot partition, not AppImage or snap images, not tiny system volumes (small USB sticks still count). */
 const isUserDrive = (m: { mountPoint: string; fileSystem: string; total: number; removable: boolean }) =>
   !/\/\.mount_|^\/boot|^\/snap\/|^\/run\/credentials/.test(m.mountPoint) && m.fileSystem !== "squashfs" && (m.removable || m.total >= 2 ** 30);
-
-const isUsbDisk = (d: BlockDevice) => d.kind === "disk" && (d.removable || d.transport === "usb");
-
-/** Every partition under a device, through LVM and LUKS layers. */
-const flatten = (d: BlockDevice): BlockDevice[] => [d, ...d.children.flatMap(flatten)];
-
-/** Mounts Deck may take away: the ones udisks or the user made, never /, /home, /boot or swap. */
-const userMount = (mp: string) => /^\/(media|run\/media|mnt)\//.test(mp);
-
-/** A disk whose every mount can be undone, so ejecting it cannot pull the system out. */
-const ejectable = (d: BlockDevice) => flatten(d).every((p) => p.mountpoints.every((mp) => !mp || userMount(mp)));
-
-/** Firmware and vendor partitions nobody browses. */
-const SYSTEM_PART = /EFI|BIOS boot|reserved|recovery|swap/i;
-
-/**
- * Partitions with a filesystem that are not mounted yet: USB sticks, external SSDs and
- * internal SSDs or drives other than the system one (a Windows partition, a data disk).
- */
-function unmounted(list: BlockDevice[]): BlockDevice[] {
-  const out: BlockDevice[] = [];
-  for (const d of list) {
-    if (d.kind !== "disk" || !ejectable(d)) continue;
-    const usb = isUsbDisk(d);
-    // A stick formatted without a partition table carries the filesystem on the disk itself.
-    for (const p of d.children.length ? d.children : [d]) {
-      const mounted = p.mountpoints.some(Boolean);
-      const skip = !p.fsType || ["swap", "crypto_LUKS", "LVM2_member"].includes(p.fsType) || p.size < 32 * 2 ** 20 || (!usb && SYSTEM_PART.test(p.partType ?? ""));
-      if (!mounted && !skip) out.push({ ...p, model: p.model ?? d.model, transport: d.transport, removable: usb });
-    }
-  }
-  return out;
-}
-
-/** Polls lsblk so a drive appears in the sidebar a moment after it is plugged in. */
-function useDisks(): [BlockDevice[], () => void] {
-  const [list, setList] = useState<BlockDevice[]>([]);
-  const [tick, setTick] = useState(0);
-  useEffect(() => {
-    let live = true;
-    const scan = () => api.drives().then((d) => live && setList(d.filter((x) => x.kind === "disk"))).catch(() => {});
-    scan();
-    const t = setInterval(scan, 3000);
-    return () => {
-      live = false;
-      clearInterval(t);
-    };
-  }, [tick]);
-  return [list, () => setTick((n) => n + 1)];
-}
 
 function Row({ icon: Icon, label, active, onClick, aside, title, warn, onEject }: { icon: LucideIcon; label: string; active: boolean; onClick: () => void; aside?: React.ReactNode; title?: string; warn?: boolean; onEject?: () => void }) {
   return (
@@ -114,8 +65,7 @@ export function Places({ places, current, inTrash, trashCount, onGo, onTrash }: 
     setBusy(d.path);
     setError(null);
     try {
-      const out = await api.udisks("mount", d.path);
-      const at = /\bat (.+?)\.?$/.exec(out.trim())?.[1];
+      const at = await mount(d);
       rescan();
       if (at) onGo(at);
     } catch (e) {
