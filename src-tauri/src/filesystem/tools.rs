@@ -329,6 +329,19 @@ mod tests {
 // Thumbnails
 
 const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "avif", "ico"];
+const VIDEO_EXT: &[&str] = &["mp4", "mkv", "webm", "mov", "avi", "m4v", "ogv"];
+
+fn is_video(p: &Path) -> bool {
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    VIDEO_EXT.contains(&ext.as_str())
+}
+
+/// Where Deck keeps a thumbnail it drew. Videos show their first frame; the "-first" name keeps
+/// older thumbnails, taken a few seconds in, from being reused.
+fn deck_thumb(home: &Path, hash: &str, p: &Path) -> PathBuf {
+    let name = if is_video(p) { format!("{hash}-first.jpg") } else { format!("{hash}.jpg") };
+    home.join(".cache/deck/thumbnails").join(name)
+}
 
 /// file:// URI as the FreeDesktop thumbnail spec hashes it: every byte outside the unreserved
 /// set and "/" is percent-encoded.
@@ -362,13 +375,16 @@ pub fn thumbnail(path: &str) -> AppResult<Option<String>> {
         return Ok(Some(p.to_string_lossy().into_owned()));
     }
     let (home, hash) = thumb_cache(&p)?;
-    for size in ["large", "normal", "x-large"] {
-        let t = home.join(".cache/thumbnails").join(size).join(format!("{hash}.png"));
-        if t.exists() {
-            return Ok(Some(t.to_string_lossy().into_owned()));
+    // System thumbnailers take a video frame from further in; Deck draws the first frame itself.
+    if !is_video(&p) {
+        for size in ["large", "normal", "x-large"] {
+            let t = home.join(".cache/thumbnails").join(size).join(format!("{hash}.png"));
+            if t.exists() {
+                return Ok(Some(t.to_string_lossy().into_owned()));
+            }
         }
     }
-    let out = home.join(".cache/deck/thumbnails").join(format!("{hash}.jpg"));
+    let out = deck_thumb(&home, &hash, &p);
     let fresh = fs::metadata(&out).and_then(|m| m.modified()).ok().zip(meta.modified().ok()).is_some_and(|(t, s)| t >= s);
     Ok(fresh.then(|| out.to_string_lossy().into_owned()))
 }
@@ -385,9 +401,10 @@ pub fn save_thumbnail(path: &str, data_url: &str) -> AppResult<String> {
         return Err(AppError::InvalidInput("not a JPEG".into()));
     }
     let (home, hash) = thumb_cache(&p)?;
-    let dir = home.join(".cache/deck/thumbnails");
-    fs::create_dir_all(&dir)?;
-    let out = dir.join(format!("{hash}.jpg"));
+    let out = deck_thumb(&home, &hash, &p);
+    if let Some(dir) = out.parent() {
+        fs::create_dir_all(dir)?;
+    }
     fs::write(&out, bytes)?;
     Ok(out.to_string_lossy().into_owned())
 }

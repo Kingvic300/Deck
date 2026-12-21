@@ -1,6 +1,7 @@
 // Media previews: lazy thumbnails for the grid, an inline player for the properties panel, and
 // a full-window quick look (Space) that steps through the folder with the arrow keys.
-// Video and PDF thumbnails are drawn by Deck itself (viewer/thumbs.ts).
+// Video and PDF thumbnails are drawn by Deck itself (viewer/thumbs.ts); HTML files show the page,
+// scaled down in a sandboxed frame with scripts off.
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ExternalLink, Maximize2, Play, X } from "lucide-react";
 import { api, assetUrl, MEDIA } from "../../services/api";
@@ -14,8 +15,67 @@ import { isDirLike } from "./icons";
 
 export const mediaKind = (name: string): "image" | "video" | "audio" | null => (MEDIA.image.test(name) ? "image" : MEDIA.video.test(name) ? "video" : MEDIA.audio.test(name) ? "audio" : null);
 
+const HTML = /\.x?html?$/i;
+
+/** Asset URL with the path's slashes left as slashes, so the page's relative links (CSS,
+ *  images, fonts) resolve beside it. The asset protocol drops one leading "/" from the path. */
+function pageUrl(path: string) {
+  return assetUrl("").replace(/\/$/, "") + "/" + path.split("/").map(encodeURIComponent).join("/");
+}
+
+/** Width the page is laid out at before it is scaled down to the tile. */
+const PAGE_W = 1024;
+
+/** Grid tile for an HTML file: the page itself, loaded only when the tile scrolls into view. */
+function PageThumb({ path, fallback }: { path: string; fallback: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [shown, setShown] = useState(false);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver((e) => {
+      if (e.some((x) => x.isIntersecting)) {
+        io.disconnect();
+        setShown(true);
+      }
+    });
+    io.observe(el);
+    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    ro.observe(el);
+    return () => {
+      io.disconnect();
+      ro.disconnect();
+    };
+  }, []);
+  const scale = width / PAGE_W;
+  return (
+    <div ref={ref} className="relative h-16 w-full overflow-hidden rounded border border-line bg-white">
+      {shown && width > 0 ? (
+        <iframe
+          src={pageUrl(path)}
+          title=""
+          tabIndex={-1}
+          aria-hidden
+          sandbox=""
+          loading="lazy"
+          className="pointer-events-none absolute top-0 left-0 origin-top-left border-0"
+          style={{ width: PAGE_W, height: 64 / scale, transform: `scale(${scale})` }}
+        />
+      ) : (
+        <div className="grid h-full place-items-center bg-surface">{fallback}</div>
+      )}
+    </div>
+  );
+}
+
 /** Grid tile picture: asks for a thumbnail only when the tile scrolls into view. */
 export function Thumbnail({ entry, fallback }: { entry: FileEntry; fallback: React.ReactNode }) {
+  if (entry.kind === "file" && HTML.test(entry.name)) return <PageThumb path={entry.path} fallback={fallback} />;
+  return <MediaThumb entry={entry} fallback={fallback} />;
+}
+
+function MediaThumb({ entry, fallback }: { entry: FileEntry; fallback: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const kind = mediaKind(entry.name);
