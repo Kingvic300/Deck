@@ -14,7 +14,7 @@ export default function Appearance() {
   const { settings, set } = useSettings();
   return (
     <div>
-      <PageHeader title="Appearance" subtitle="How Deck itself looks. Desktop themes are under Personalization." />
+      <PageHeader title="Deck Theme" subtitle="How Deck itself looks. Desktop themes are under Personalization." />
       <Panel>
         <SettingRow title="Theme" description="System follows your desktop's light or dark preference.">
           <div className="flex rounded-md border border-line-strong p-0.5" role="radiogroup" aria-label="Theme">

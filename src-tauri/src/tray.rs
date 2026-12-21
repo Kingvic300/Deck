@@ -147,7 +147,8 @@ pub fn quick_open(app: AppHandle) -> crate::error::AppResult<()> {
 pub fn quick_open_deck(app: AppHandle, module: Option<String>) {
     show_main(&app);
     if let (Some(m), Some(w)) = (module, app.get_webview_window("main")) {
-        if m.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
+        // Module id with optional parameters (network?tab=bluetooth); no quotes or backslashes reach eval.
+        if m.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '?' | '=' | '&')) {
             let _ = w.eval(format!("window.location.hash = '#/{m}'"));
         }
     }

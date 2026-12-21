@@ -1,9 +1,9 @@
 // File manager shell: places column and tabs. A tab holds one or two folder panes, or a file
-// open in Deck's viewer. The trash view lives at #/trash and shares the places column.
+// open in Deck's viewer. The trash is a view inside the file manager (#/files?view=trash).
 import { useCallback, useEffect, useState } from "react";
 import { Columns2, Folder, Plus, X } from "lucide-react";
 import { api, errorMessage, isTauri } from "../../services/api";
-import { navigate } from "../../hooks/useRoute";
+import { useRouteParams } from "../../hooks/useRoute";
 import { cx, Notice } from "../../components/ui";
 import type { Place } from "../../types/system";
 import { Places, useTrashCount } from "./Places";
@@ -14,8 +14,9 @@ import { iconFor } from "./icons";
 import { baseName, newTabId, onTabs, savedTabs, saveTabs, type Tab } from "./tabs";
 
 
-export default function FileManager({ initial }: { initial?: "trash" }) {
-  const inTrash = initial === "trash";
+export default function FileManager() {
+  const [inTrash, setInTrash] = useState(false);
+  useRouteParams((p) => setInTrash(p.view === "trash"));
   const [places, setPlaces] = useState<Place[]>([]);
   const [tabs, setTabs] = useState<Tab[]>(() => savedTabs()?.tabs ?? []);
   const [active, setActive] = useState(() => savedTabs()?.active ?? 0);
@@ -76,9 +77,10 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
 
   const goPlace = (p: string) => {
     if (inTrash) {
-      // Open the folder in the file manager, in the current tab.
-      if (tab) saveTabs({ tabs: tabs.map((t) => (t.id === tab.id ? { ...t, left: p, right: p, file: undefined } : t)), active: tab.id, dual: false });
-      navigate("files");
+      // Leave the trash and show the folder in the current tab.
+      setInTrash(false);
+      if (tab) setTabs((ts) => ts.map((t) => (t.id === tab.id ? { ...t, left: p, right: p, file: undefined } : t)));
+      setRequest({ left: null, right: null });
       return;
     }
     if (tab?.file) {
@@ -155,7 +157,7 @@ export default function FileManager({ initial }: { initial?: "trash" }) {
 
   return (
     <div className="flex h-full min-h-0">
-      <Places places={places} current={current} inTrash={inTrash} trashCount={trashCount} onGo={goPlace} onTrash={() => navigate("trash")} />
+      <Places places={places} current={current} inTrash={inTrash} trashCount={trashCount} onGo={goPlace} onTrash={() => setInTrash(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
         {error && <div className="border-b border-bad/30 bg-bad/8 px-3 py-2">{error}</div>}

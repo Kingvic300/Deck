@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eject, FolderOpen, Gauge, HardDrive, HeartPulse, RefreshCw, Trash2, Usb } from "lucide-react";
+import { FolderOpen, Gauge, HardDrive, HeartPulse, RefreshCw, Trash2, Usb } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
 import { Button, cx, KV, Meter, Notice, PageHeader, Panel, Skeleton } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
@@ -73,15 +73,6 @@ function Drives() {
     load();
   }, []);
 
-  const act = (action: "mount" | "unmount" | "power-off", d: BlockDevice) =>
-    api
-      .udisks(action, d.path)
-      .then((out) => {
-        setMsg(out || `${action} ${d.path}: done`);
-        load();
-      })
-      .catch((e) => setError(errorMessage(e)));
-
   if (error && !drives) return <Notice tone="warn">{error}</Notice>;
   if (!drives) return <Skeleton variant="panels" count={2} />;
 
@@ -112,11 +103,6 @@ function Drives() {
                   title="Reading SMART data needs your password (Polkit)"
                 >
                   <HeartPulse /> Check health (SMART)
-                </Button>
-              )}
-              {external && (
-                <Button onClick={() => act("power-off", d)} title="Unmounts every partition and powers the drive off">
-                  <Eject /> Safely remove
                 </Button>
               )}
             </div>
@@ -161,17 +147,7 @@ function Drives() {
                         )}
                       </td>
                       <td className="text-right whitespace-nowrap">
-                        {p.fsType && p.fsType !== "swap" && !p.mountpoints.length && (
-                          <Button variant="ghost" onClick={() => act("mount", p)}>
-                            Mount
-                          </Button>
-                        )}
-                        {p.mountpoints.length > 0 && !p.mountpoints.some((m) => m === "/" || m.startsWith("/boot")) && (
-                          <Button variant="ghost" onClick={() => act("unmount", p)}>
-                            Unmount
-                          </Button>
-                        )}
-                        {external && p.kind === "part" && !p.mountpoints.length && (
+                        {external && p.kind === "part" && (
                           <Button variant="ghost" className="text-bad" onClick={() => setFormatTarget(p)}>
                             Format…
                           </Button>
@@ -185,7 +161,7 @@ function Drives() {
           </Panel>
         );
       })}
-      <p className="text-meta text-fg-3">To create, resize or delete partitions on internal disks, use GParted. Deck formats only removable and USB drives, so the system disk cannot be erased by mistake.</p>
+      <p className="text-meta text-fg-3">Connect and eject drives from the File Manager sidebar. To create, resize or delete partitions on internal disks, use GParted. Deck formats only removable and USB drives, so the system disk cannot be erased by mistake.</p>
       {formatTarget && <FormatDialog target={formatTarget} onClose={() => setFormatTarget(null)} onDone={(m) => { setMsg(m); load(); }} onError={setError} />}
     </div>
   );
@@ -263,8 +239,9 @@ function FormatDialog({ target, onClose, onDone, onError }: { target: BlockDevic
             disabled={typed !== target.name || busy}
             onClick={() => {
               setBusy(true);
-              api
-                .format(target.path, fs, label)
+              // A mounted partition is unmounted first; formatting refuses one in use.
+              (target.mountpoints.some(Boolean) ? api.udisks("unmount", target.path) : Promise.resolve(""))
+                .then(() => api.format(target.path, fs, label))
                 .then(() => onDone(`Formatted ${target.path} as ${fs}.`))
                 .catch((e) => onError(errorMessage(e)))
                 .finally(onClose);

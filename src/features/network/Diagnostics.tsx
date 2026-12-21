@@ -49,7 +49,7 @@ export default function Diagnostics() {
   return (
     <div className="space-y-4">
       <PageHeader
-        title="Network Diagnostics"
+        title="Network Tools"
         actions={
           <Button
             disabled={!checks}

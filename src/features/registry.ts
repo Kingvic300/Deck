@@ -2,7 +2,7 @@
 // tracker all read this list, so adding a module is one entry plus its page component.
 import { lazy, type ComponentType, type LazyExoticComponent } from "react";
 import {
-  Activity, AppWindow, Archive, BadgeInfo, Bell, Bluetooth, Boxes, Brush, Clipboard, Code2, Command, Container, Cpu,
+  Activity, AppWindow, Archive, BadgeInfo, Bell, Boxes, Brush, Clipboard, Code2, Command, Container, Cpu,
   FileSearch, FolderOpen, Gauge, GitBranch, HardDrive, LayoutDashboard, ListTree, Monitor, Network, Palette, Plug,
   Power, RefreshCw, Rocket, ScrollText, Settings2, Shield, ShieldCheck, SquareTerminal, Stethoscope, Timer, Trash2,
   Wrench, Camera, Workflow, Eye, KeyRound, SlidersHorizontal, Volume2, CircuitBoard, Clock, Users, Printer, ListChecks, type LucideIcon,
@@ -42,10 +42,9 @@ export const MODULES: Module[] = [
   { id: "command-center", label: "Command Center", section: "Overview", icon: Command, status: "implemented", phase: 9, summary: "Ctrl+Space: search apps, files, modules, processes, ports and packages, and run actions.", keywords: ["palette", "search", "launcher"], page: page(() => import("./command-center/CommandCenter")) },
 
   // Files
-  { id: "files", label: "File Manager", section: "Files", icon: FolderOpen, status: "implemented", phase: 2, layout: "full", summary: "Tabs, dual pane, drag and drop, archives and checksums. Documents, PDFs, images, video, audio and code open in a tab.", keywords: ["folder", "browse", "explorer", "viewer", "preview", "open", "pdf", "docx", "xlsx", "pptx", "video", "player", "document", "downloads"], needs: ["xdg-open"], page: page(() => import("./file-manager/FileManager")) },
-  { id: "trash", label: "Trash", section: "Files", icon: Trash2, status: "implemented", phase: 2, layout: "full", summary: "Restore or permanently delete trashed items.", keywords: ["bin", "deleted", "restore", "recycle"], page: page(() => import("./file-manager/TrashPage")) },
+  { id: "files", label: "File Manager", section: "Files", icon: FolderOpen, status: "implemented", phase: 2, layout: "full", summary: "Tabs, dual pane, drag and drop, archives, checksums, USB drives and the trash. Documents, PDFs, images, video, audio and code open in a tab.", keywords: ["folder", "browse", "explorer", "trash", "bin", "restore", "recycle", "usb", "eject", "mount", "viewer", "preview", "open", "pdf", "docx", "xlsx", "pptx", "video", "player", "document", "downloads"], needs: ["xdg-open"], page: page(() => import("./file-manager/FileManager")) },
   { id: "file-search", label: "File Search", section: "Files", icon: FileSearch, status: "implemented", phase: 2, summary: "Find files and folders by name anywhere on disk.", keywords: ["find", "locate"], page: page(() => import("./file-search/FileSearch")) },
-  { id: "storage", label: "Storage Manager", section: "Files", icon: HardDrive, status: "implemented", phase: 4, summary: "Drives, SMART health, mount and eject, treemap, large, duplicate and empty files, benchmark.", keywords: ["disk", "smart", "partition", "usb", "treemap", "duplicate"], needs: ["lsblk", "smartctl", "udisksctl"], page: page(() => import("./storage/Storage")) },
+  { id: "storage", label: "Storage Manager", section: "Files", icon: HardDrive, status: "implemented", phase: 4, summary: "Drives, SMART health, formatting, startup disks, treemap, large, duplicate and empty files, benchmark.", keywords: ["disk", "smart", "partition", "usb", "treemap", "duplicate"], needs: ["lsblk", "smartctl", "udisksctl"], page: page(() => import("./storage/Storage")) },
 
   // Performance
   { id: "monitor", label: "System Monitor", section: "Performance", icon: Activity, status: "implemented", phase: 3, summary: "History charts for CPU, memory, each disk, network interface, GPU and temperatures.", keywords: ["graph", "gpu", "history", "report"], page: page(() => import("./system-monitor/SystemMonitor")) },
@@ -55,7 +54,7 @@ export const MODULES: Module[] = [
   // System
   { id: "applications", label: "Applications", section: "System", icon: AppWindow, status: "implemented", phase: 5, page: page(() => import("./applications/Applications")), keywords: ["apt", "flatpak", "snap", "install", "uninstall", "package"], summary: "APT, Flatpak, Snap and AppImage: install, remove, update, inspect.", needs: ["apt", "flatpak", "snap", "pkexec"] },
   { id: "services", label: "Services", section: "System", icon: Boxes, status: "implemented", phase: 5, page: page(() => import("./services/Services")), keywords: ["systemd", "systemctl", "daemon", "timer", "boot"], summary: "systemd units, timers, dependencies, logs and boot analysis.", needs: ["systemctl", "journalctl"] },
-  { id: "startup", label: "Startup Manager", section: "System", icon: Rocket, status: "implemented", phase: 5, page: page(() => import("./startup/Startup")), keywords: ["autostart", "login", "cron"], summary: "Autostart entries, startup services, cron jobs and slow-boot analysis." },
+  { id: "startup", label: "Startup Manager", section: "System", icon: Rocket, status: "implemented", phase: 5, page: page(() => import("./startup/Startup")), keywords: ["autostart", "login", "cron"], summary: "Programs that start when you log in, and scheduled cron jobs. Boot services are in Services." },
   { id: "updates", label: "Updates", section: "System", icon: RefreshCw, status: "implemented", phase: 5, page: page(() => import("./updates/Updates")), keywords: ["upgrade", "security", "apt"], summary: "Pending APT, Flatpak and Snap updates, with security updates marked.", needs: ["apt", "pkexec"] },
   { id: "firmware", label: "Firmware", section: "System", icon: CircuitBoard, status: "implemented", phase: 5, page: page(() => import("./updates/Firmware")), keywords: ["bios", "uefi", "fwupd", "ssd", "thunderbolt", "dock"], summary: "BIOS, SSD, dock and Thunderbolt firmware updates from the Linux Vendor Firmware Service.", needs: ["fwupdmgr"] },
   { id: "datetime", label: "Date and Language", section: "System", icon: Clock, status: "implemented", phase: 5, page: page(() => import("./datetime/DateTime")), keywords: ["time zone", "timezone", "clock", "ntp", "locale", "keyboard", "layout", "language"], summary: "Time zone, automatic time, system language and keyboard layouts.", needs: ["timedatectl", "localectl"] },
@@ -65,9 +64,8 @@ export const MODULES: Module[] = [
   { id: "power", label: "Power Manager", section: "System", icon: Power, status: "implemented", phase: 5, page: page(() => import("./power/Power")), keywords: ["battery", "suspend", "hibernate", "profile"], summary: "Battery health, power profiles, charging rate and thermal warnings.", needs: ["powerprofilesctl"] },
 
   // Network
-  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "implemented", phase: 6, page: page(() => import("./network/Network")), keywords: ["wifi", "bluetooth", "ip", "dns", "ports", "vpn", "ethernet"], summary: "Join Wi-Fi networks, pair Bluetooth devices, and see interfaces, DNS, connections and ports.", needs: ["nmcli", "ip", "ss"] },
-  { id: "net-diagnostics", label: "Diagnostics", section: "Network", icon: Stethoscope, status: "implemented", phase: 6, page: page(() => import("./network/Diagnostics")), keywords: ["ping", "traceroute", "dns", "speed test"], summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
-  { id: "bluetooth", label: "Bluetooth", section: "Network", icon: Bluetooth, status: "implemented", phase: 6, page: page(() => import("./network/BluetoothPage")), keywords: ["headphones", "pair"], summary: "Adapters and paired devices.", needs: ["bluetoothctl"] },
+  { id: "network", label: "Network Manager", section: "Network", icon: Network, status: "implemented", phase: 6, page: page(() => import("./network/Network")), keywords: ["wifi", "bluetooth", "pair", "headphones", "ip", "dns", "ports", "vpn", "ethernet"], summary: "Join Wi-Fi networks, pair Bluetooth devices, and see interfaces, DNS, connections and ports.", needs: ["nmcli", "ip", "ss"] },
+  { id: "net-diagnostics", label: "Network Tools", section: "Network", icon: Stethoscope, status: "implemented", phase: 6, page: page(() => import("./network/Diagnostics")), keywords: ["ping", "traceroute", "dns", "speed test"], summary: "Ping, traceroute, DNS lookup and connectivity reports.", needs: ["ping", "traceroute"] },
 
   // Security
   { id: "security", label: "Security Center", section: "Security", icon: ShieldCheck, status: "implemented", phase: 6, page: page(() => import("./security/SecurityCenter")), keywords: ["audit", "suid", "ssh", "hardening", "login"], summary: "Permission audits, SUID files, SSH config, failed logins, Secure Boot and encryption status." },
@@ -101,7 +99,7 @@ export const MODULES: Module[] = [
   // Settings
   { id: "settings-general", label: "General", section: "Settings", icon: Settings2, status: "implemented", phase: 1, summary: "Updates, startup behavior, and moving your settings to another computer.", keywords: ["export", "import", "backup settings"], page: page(() => import("./settings/General")) },
   { id: "setup", label: "Setup Checklist", section: "Settings", icon: ListChecks, status: "implemented", phase: 9, summary: "System tools Deck’s modules use that are not installed, with one-click install.", keywords: ["missing", "install", "dependencies", "tools"], page: page(() => import("./settings/Setup")) },
-  { id: "settings-appearance", label: "Appearance", section: "Settings", icon: Brush, status: "implemented", phase: 1, summary: "Theme and accent color.", keywords: ["theme", "dark", "light", "accent"], page: page(() => import("./settings/Appearance")) },
+  { id: "settings-appearance", label: "Deck Theme", section: "Settings", icon: Brush, status: "implemented", phase: 1, summary: "Theme and accent color.", keywords: ["theme", "dark", "light", "accent"], page: page(() => import("./settings/Appearance")) },
   { id: "settings-performance", label: "Performance", section: "Settings", icon: Gauge, status: "implemented", phase: 1, summary: "Monitoring interval and background monitoring.", keywords: ["refresh", "interval"], page: page(() => import("./settings/Performance")) },
   { id: "settings-notifications", label: "Notifications", section: "Settings", icon: Bell, status: "implemented", phase: 8, page: page(() => import("./settings/Notifications")), keywords: ["alerts"], summary: "Resource alerts and update notifications." },
   { id: "settings-permissions", label: "Permissions", section: "Settings", icon: KeyRound, status: "implemented", phase: 1, summary: "How Deck asks for authorization, and the history of system operations.", keywords: ["polkit", "history", "audit"], page: page(() => import("./settings/Permissions")) },
@@ -135,10 +133,9 @@ export const STATUS_LABEL: Record<Status, string> = {
 export const PERMISSIONS: Record<string, string[]> = {
   dashboard: ["Reads /proc and /sys"],
   "command-center": ["Searches your home folder by name", "Launches apps you pick"],
-  files: ["Reads, creates, renames, copies and moves files you choose", "Moves files to the Trash", "Opens files with default apps"],
-  trash: ["Restores or permanently deletes trashed items (asks first)"],
+  files: ["Reads, creates, renames, copies and moves files you choose", "Moves files to the Trash", "Restores or permanently deletes trashed items (asks first)", "Mounts and ejects USB drives and SSDs (udisks)", "Opens files with default apps"],
   "file-search": ["Reads folder listings"],
-  storage: ["Reads drive information", "Mounts and ejects drives (udisks)", "Reads SMART data (password)", "Formats removable drives (password, typed confirmation)"],
+  storage: ["Reads drive information", "Unmounts a partition before formatting (udisks)", "Reads SMART data (password)", "Formats removable drives (password, typed confirmation)"],
   monitor: ["Reads /proc, /sys and GPU sensors"],
   processes: ["Sends signals to your processes", "Changes priority (password to raise it)"],
   hardware: ["Reads /sys, lscpu, lspci, xrandr", "Reads memory modules (password)"],
@@ -147,9 +144,8 @@ export const PERMISSIONS: Record<string, string[]> = {
   startup: ["Edits ~/.config/autostart"],
   updates: ["Refreshes package lists and installs updates (password)"],
   power: ["Changes power profile and screen timeouts", "Suspends or hibernates"],
-  network: ["Reads network configuration", "Joins, forgets and shares Wi-Fi networks (reads a saved password only when you press Share)", "Starts a Wi-Fi hotspot", "Looks up your public IP (network request, on request)"],
+  network: ["Reads network configuration", "Joins, forgets and shares Wi-Fi networks (reads a saved password only when you press Share)", "Starts a Wi-Fi hotspot", "Pairs, connects and removes Bluetooth devices", "Looks up your public IP (network request, on request)"],
   "net-diagnostics": ["Runs ping, traceroute and DNS lookups", "Speed test against speed.cloudflare.com (on request)"],
-  bluetooth: ["Pairs, connects and removes Bluetooth devices"],
   sound: ["Changes sound devices and volumes", "Moves apps between outputs"],
   firmware: ["Downloads firmware update lists from fwupd.org (on request)", "Installs firmware updates (fwupd asks for your password)"],
   datetime: ["Changes time zone, time and automatic time (password)", "Changes system language and keyboard layouts (password)"],

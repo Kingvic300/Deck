@@ -87,7 +87,7 @@ export default function QuickPanel() {
           </div>
         </Section>
 
-        <Section title="Bluetooth" link="bluetooth">
+        <Section title="Bluetooth" link="network?tab=bluetooth">
           {!bt ? (
             <p className="text-fg-3">…</p>
           ) : !bt.available ? (
