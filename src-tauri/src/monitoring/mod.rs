@@ -103,10 +103,12 @@ pub struct Metrics {
     pub gpus: Vec<gpu::Gpu>,
 }
 
-/// Filesystems that are not interesting as storage (kernel and container plumbing).
+/// Filesystems that are not interesting as storage (kernel and container plumbing). /run is
+/// runtime state, except /run/media, where udisks mounts USB drives.
 fn is_real_fs(fs: &str, mount: &str) -> bool {
     const SKIP: &[&str] = &["tmpfs", "devtmpfs", "squashfs", "overlay", "efivarfs", "ramfs", "proc", "sysfs", "cgroup2"];
-    !SKIP.contains(&fs) && !mount.starts_with("/snap/") && !mount.starts_with("/run/") && !mount.starts_with("/var/lib/docker")
+    let runtime = mount.starts_with("/run/") && !mount.starts_with("/run/media/");
+    !SKIP.contains(&fs) && !mount.starts_with("/snap/") && !runtime && !mount.starts_with("/var/lib/docker")
 }
 
 struct Sampler {
@@ -348,4 +350,17 @@ fn window_visible(app: &AppHandle) -> bool {
     app.get_webview_window("main")
         .map(|w| w.is_visible().unwrap_or(true) && !w.is_minimized().unwrap_or(false))
         .unwrap_or(false)
+}
+
+#[cfg(test)]
+mod mount_filter_tests {
+    use super::is_real_fs;
+
+    #[test]
+    fn usb_mounts_under_run_media_are_kept() {
+        assert!(is_real_fs("vfat", "/run/media/me/STICK"));
+        assert!(is_real_fs("ext4", "/media/me/data"));
+        assert!(!is_real_fs("ext4", "/run/user/1000/doc"));
+        assert!(!is_real_fs("tmpfs", "/run/media/me/x"));
+    }
 }
