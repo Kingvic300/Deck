@@ -71,8 +71,8 @@ export function Sidebar({ section, route }: { section: string; route: string }) 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [set, settings.sidebarRail]);
-  // Following a link closes the overlay so the page is in full view.
-  useEffect(() => setHover(false), [route]);
+  // Clicking a section or page keeps the column open, so the pages of a section can be picked
+  // right after opening it; it folds back when the pointer leaves.
 
   // Keep the open page in view when it changes from elsewhere (a link, the palette).
   const list = useRef<HTMLDivElement>(null);
