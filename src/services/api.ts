@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, BusyProcess, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -97,6 +97,7 @@ export const api = {
   drives: () => call<BlockDevice[]>("storage_drives"),
   smart: (device: string) => call<Smart>("storage_smart", { device }),
   udisks: (action: "mount" | "unmount" | "power-off", device: string) => call<string>("storage_udisks", { action, device }),
+  driveUsers: (mount: string) => call<BusyProcess[]>("storage_busy", { mount }),
   format: (device: string, fsType: "ext4" | "vfat" | "exfat", label: string) => call<void>("storage_format", { device, fsType, label }),
   benchmark: (dir: string) => call<Benchmark>("storage_benchmark", { dir }),
   analyze: (path: string) => call<Analysis>("storage_analyze", { path }),

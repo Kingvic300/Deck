@@ -24,6 +24,19 @@ const PLACE_ICON: Record<string, LucideIcon> = {
 const isUserDrive = (m: { mountPoint: string; fileSystem: string; total: number; removable: boolean }) =>
   !/\/\.mount_|^\/boot|^\/snap\/|^\/run\/credentials/.test(m.mountPoint) && m.fileSystem !== "squashfs" && (m.removable || m.total >= 2 ** 30);
 
+/** "In use by" message for an eject that failed because programs still hold files on the drive. */
+async function busyMessage(disk: BlockDevice, parts: BlockDevice[]): Promise<string> {
+  const mounts = parts.flatMap((p) => p.mountpoints).filter(Boolean);
+  const users = (await Promise.all(mounts.map((m) => api.driveUsers(m).catch(() => [])))).flat();
+  const name = disk.label ?? disk.model ?? disk.name;
+  if (!users.length) return `Can't eject ${name}: a program still has files open on it. Close anything using the drive and try again.`;
+  // One entry per program, with its process ids.
+  const byName = new Map<string, number[]>();
+  for (const u of users) byName.set(u.name, [...(byName.get(u.name) ?? []), u.pid]);
+  const list = [...byName].map(([n, pids]) => `${n} (${[...new Set(pids)].join(", ")})`).join(", ");
+  return `Can't eject ${name}: in use by ${list}. Close ${byName.size > 1 ? "them" : "it"} and try again.`;
+}
+
 function Row({ icon: Icon, label, active, onClick, aside, title, warn, onEject }: { icon: LucideIcon; label: string; active: boolean; onClick: () => void; aside?: React.ReactNode; title?: string; warn?: boolean; onEject?: () => void }) {
   return (
     <li className="flex items-center gap-0.5">
@@ -89,7 +102,8 @@ export function Places({ places, current, inTrash, trashCount, onGo, onTrash }: 
       if (isUsbDisk(disk)) await api.udisks("power-off", disk.path).catch(() => {});
       rescan();
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      const msg = e instanceof Error ? e.message : String(e);
+      setError(/busy/i.test(msg) ? await busyMessage(disk, parts) : msg);
     } finally {
       setBusy(null);
     }

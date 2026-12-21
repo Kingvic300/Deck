@@ -309,6 +309,13 @@ export interface BlockDevice {
   children: BlockDevice[];
 }
 
+/** A process keeping a mounted drive busy, so it cannot be ejected. */
+export interface BusyProcess {
+  pid: number;
+  name: string;
+  path: string;
+}
+
 export interface Smart {
   device: string;
   passed: boolean | null;

@@ -186,6 +186,49 @@ pub fn udisks(action: &str, device: &str) -> AppResult<String> {
     }
 }
 
+#[derive(Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BusyProcess {
+    pub pid: u32,
+    pub name: String,
+    /// The file or folder under the mount that it holds.
+    pub path: String,
+}
+
+/// Processes keeping a mount busy: an open file, a working folder or a mapped file under it.
+/// Read from /proc, so only processes Deck may inspect (your own) are seen.
+pub fn busy(mount: &str) -> AppResult<Vec<BusyProcess>> {
+    let root = Path::new(mount);
+    if !root.is_absolute() || root == Path::new("/") || mount.contains("..") {
+        return Err(AppError::InvalidInput("not a mount point".into()));
+    }
+    let mut out = Vec::new();
+    for entry in fs::read_dir("/proc")?.flatten() {
+        let Some(pid) = entry.file_name().to_str().and_then(|n| n.parse::<u32>().ok()) else { continue };
+        let base = entry.path();
+        let link = |p: PathBuf| fs::read_link(p).ok().filter(|t| t.starts_with(root));
+        let mut hit = ["cwd", "exe", "root"].into_iter().find_map(|l| link(base.join(l)));
+        if hit.is_none() {
+            hit = fs::read_dir(base.join("fd")).ok().and_then(|fds| fds.flatten().find_map(|fd| link(fd.path())));
+        }
+        if hit.is_none() {
+            // Mapped files (a library or a video being played) keep the mount busy too.
+            hit = fs::read_to_string(base.join("maps"))
+                .ok()
+                .and_then(|m| m.lines().filter_map(|l| l.find('/').map(|i| PathBuf::from(&l[i..]))).find(|p| p.starts_with(root)));
+        }
+        if let Some(path) = hit {
+            let name = if pid == std::process::id() {
+                "Deck".to_string()
+            } else {
+                fs::read_to_string(base.join("comm")).map(|c| c.trim().to_string()).unwrap_or_else(|_| pid.to_string())
+            };
+            out.push(BusyProcess { pid, name, path: path.to_string_lossy().into_owned() });
+        }
+    }
+    Ok(out)
+}
+
 /// Format a partition. Only unmounted partitions on removable or USB drives are allowed, so
 /// the system disk can never be formatted from Deck.
 pub fn format(device: &str, fs_type: &str, label: &str) -> AppResult<()> {
@@ -540,6 +583,17 @@ mod tests {
     use super::*;
 
     #[test]
+    fn busy_finds_a_process_holding_a_file_open() {
+        let dir = std::env::temp_dir().join(format!("deck-busy-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let _held = File::create(dir.join("open.txt")).unwrap();
+        let found = busy(dir.to_str().unwrap()).unwrap();
+        assert!(found.iter().any(|p| p.pid == std::process::id() && p.path.ends_with("open.txt")));
+        assert!(busy("/").is_err());
+        fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
     fn finds_duplicates_and_empty() {
         let base = std::env::temp_dir().join(format!("deck-storage-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
@@ -586,6 +640,11 @@ pub async fn storage_udisks(app: AppHandle, action: String, device: String) -> A
     let r = blocking(move || udisks(&action, &device)).await;
     record_in(&app, "storage", &a, &target, &r);
     r
+}
+
+#[tauri::command]
+pub async fn storage_busy(mount: String) -> AppResult<Vec<BusyProcess>> {
+    blocking(move || busy(&mount)).await
 }
 
 #[tauri::command]

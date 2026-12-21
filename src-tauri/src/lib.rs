@@ -160,6 +160,7 @@ pub fn run() {
             storage::storage_drives,
             storage::storage_smart,
             storage::storage_udisks,
+            storage::storage_busy,
             storage::storage_format,
             storage::storage_benchmark,
             storage::storage_analyze,
