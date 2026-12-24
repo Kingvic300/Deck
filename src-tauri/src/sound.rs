@@ -126,6 +126,22 @@ pub fn status() -> AppResult<Sound> {
     Ok(Sound { available: true, server, outputs, inputs, apps })
 }
 
+/// The computer's own volume: the level of the default output, the one the volume keys change.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Level {
+    pub volume: u32,
+    pub mute: bool,
+}
+
+/// None when there is no sound server or no output.
+pub fn output_level() -> Option<Level> {
+    let default = exec::run_ok("pactl", &["get-default-sink"], exec::SHORT).ok()?;
+    let sinks = list("sinks").ok()?;
+    let sink = sinks.iter().find(|v| v["name"].as_str() == Some(default.trim()))?;
+    Some(Level { volume: percent(sink), mute: sink["mute"].as_bool().unwrap_or(false) })
+}
+
 /// Device names come from pactl itself; still refuse anything that could read as an option.
 fn checked(name: &str) -> AppResult<&str> {
     if !name.is_empty() && name.len() < 512 && !name.starts_with('-') && !name.contains(['\n', '\0', ' ']) {
@@ -234,6 +250,11 @@ use crate::commands::blocking;
 #[tauri::command]
 pub async fn sound_status() -> AppResult<Sound> {
     blocking(status).await
+}
+
+#[tauri::command]
+pub async fn sound_level() -> AppResult<Option<Level>> {
+    blocking(|| Ok(output_level())).await
 }
 
 #[tauri::command]

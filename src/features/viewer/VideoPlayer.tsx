@@ -2,12 +2,14 @@
 // a seek bar with hover time and buffered range, volume, speed, loop, frame stepping when
 // paused, fullscreen, and keyboard shortcuts (Space or K, J and L, arrows, M, F, comma, period).
 // The arrows skip 10 seconds. They and Space work page-wide, not only while the player has focus. Long videos (2 min or more) and
-// long audio (10 min or more) resume where you stopped. Volume goes to 200%: past 100% Deck raises
+// long audio (10 min or more) resume where you stopped. The volume is the computer's own, so it
+// follows the volume keys and they follow it. It goes to 125%, on VLC's scale: past 100% Deck raises
 // its own stream in the sound server, as VLC does, so the sound is never buffered in the page. In a file tab, Previous and Next
 // (or P and N) move through the other videos, or audio files, in the same folder.
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronsLeft, ChevronsRight, Maximize, Minimize, Music2, Pause, Play, Repeat, RotateCcw, RotateCw, SkipBack, SkipForward, Volume1, Volume2, VolumeX } from "lucide-react";
 import { api, errorMessage, isTauri, MEDIA } from "../../services/api";
+import type { SoundLevel } from "../../types/system";
 import { cx } from "../../components/ui";
 
 /** Seconds skipped by the arrow keys, J and L, and the two skip buttons. */
@@ -22,14 +24,21 @@ export function clock(t: number) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
 }
 
-/** 1 is the file's own level; above it the sound is amplified. */
-const MAX_VOLUME = 2;
+/**
+ * 1 is the file's own level; above it the sound is amplified. The scale is VLC's, which is also the
+ * sound server's: the sound's level is the cube of the volume. 125%, VLC's own top, is about twice
+ * the file's level (+6 dB). 200% would be 8 times it, which clips most sound and muffles it.
+ */
+const MAX_VOLUME = 1.25;
+/** What the media element, whose volume is a plain multiplier, gets for a volume on that scale. */
+const elementVolume = (v: number) => Math.min(1, v) ** 3;
 const clampVolume = (v: number) => Math.min(MAX_VOLUME, Math.max(0, Math.round(v * 100) / 100));
 
-// Volume carries over between files and, through localStorage, between sessions.
+// Without a sound server to link to, volume carries over between files and, through localStorage,
+// between sessions. In the app the computer's volume replaces it, so no old boost is brought back.
 const VOLUME_KEY = "deck:volume";
 const storedVolume = Number(localStorage.getItem(VOLUME_KEY) ?? 1);
-let lastVolume = Number.isFinite(storedVolume) ? clampVolume(storedVolume) : 1;
+let lastVolume = Number.isFinite(storedVolume) ? Math.min(isTauri ? 1 : MAX_VOLUME, clampVolume(storedVolume)) : 1;
 let lastMuted = false;
 
 /**
@@ -56,6 +65,21 @@ async function pump() {
     done(await api.playerVolume(pct).catch(() => false));
   }
   sending = false;
+}
+// The computer's volume, sent the same way: one request at a time, waiting changes merged.
+type SystemChange = { volume?: number; mute?: boolean };
+let systemWaiting: SystemChange | null = null;
+let systemSending = false;
+async function setSystem(change: SystemChange) {
+  systemWaiting = { ...systemWaiting, ...change };
+  if (systemSending) return;
+  systemSending = true;
+  while (systemWaiting) {
+    const next: SystemChange = systemWaiting;
+    systemWaiting = null;
+    await api.soundSet("output", "@DEFAULT_SINK@", next).catch(() => {});
+  }
+  systemSending = false;
 }
 // Set when Previous/Next opens a file, so it starts playing like the one before it.
 let playNextOnLoad = false;
@@ -108,6 +132,10 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
   const [jump, setJump] = useState<{ dir: 1 | -1; total: number } | null>(null);
   const jumpTimer = useRef<number | undefined>(undefined);
   const [boostFailed, setBoostFailed] = useState(false);
+  // Whether the player's volume is the computer's; false in a browser or without a sound server.
+  const [linked, setLinked] = useState(false);
+  // The computer itself is past 100%, so the player adds no boost of its own.
+  const systemOver = useRef(false);
   const [showVolume, setShowVolume] = useState(false);
   const volumeTimer = useRef<number | undefined>(undefined);
   const scrubbing = useRef(false);
@@ -181,25 +209,94 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     return () => window.clearTimeout(t);
   }, [resumed]);
 
+  const max = boostFailed || (linked && compact) ? 1 : MAX_VOLUME;
+  // The latest level for handlers that run between renders, such as a fast wheel.
+  const level = useRef({ volume, muted, max, linked });
+  level.current = { volume, muted, max, linked };
+  // When the player last changed the computer's volume. Reports of its own changes trail behind a
+  // drag, so they are left out until it settles.
+  const changedAt = useRef(0);
+  const settleTimer = useRef<number | undefined>(undefined);
+
+  /** Shows the level over the picture for a second; the controls hide while a video plays. */
+  const flashVolume = useCallback(() => {
+    setShowVolume(true);
+    window.clearTimeout(volumeTimer.current);
+    volumeTimer.current = window.setTimeout(() => setShowVolume(false), 1000);
+  }, []);
+
+  // Follow the computer's volume, whatever changes it.
+  useEffect(() => {
+    let alive = true;
+    const follow = (l: SoundLevel | null) => {
+      if (!alive || !l) return;
+      const wait = changedAt.current + 400 - Date.now();
+      if (wait > 0) {
+        window.clearTimeout(settleTimer.current);
+        settleTimer.current = window.setTimeout(read, wait);
+        return;
+      }
+      const now = level.current;
+      const system = l.volume / 100;
+      // At exactly 100% the player's own boost, if any, stays on top.
+      const boosting = system === 1 && now.volume > 1 && !systemOver.current;
+      systemOver.current = system > 1;
+      const next = boosting ? now.volume : Math.min(now.max, system);
+      if (now.linked && (next !== now.volume || l.mute !== now.muted)) flashVolume();
+      level.current = { ...now, volume: next, muted: l.mute, linked: true };
+      setLinked(true);
+      setVolume(next);
+      setMuted(l.mute);
+    };
+    const read = () => void api.soundLevel().then(follow, () => {});
+    const off = api.onSoundLevel(follow);
+    if (isTauri) read();
+    return () => {
+      alive = false;
+      window.clearTimeout(settleTimer.current);
+      void off.then((f) => f());
+    };
+  }, [flashVolume]);
+
+  /** Changes the level from the player: the computer's volume when linked, else the player's own. */
+  const change = useCallback((to: number, mute = false) => {
+    const now = level.current;
+    const next = Math.min(now.max, clampVolume(to));
+    if (now.linked) {
+      changedAt.current = Date.now();
+      const c: SystemChange = {};
+      if (next !== now.volume) {
+        c.volume = Math.round(Math.min(1, next) * 100);
+        systemOver.current = false;
+      }
+      if (mute !== now.muted) c.mute = mute;
+      if (c.volume !== undefined || c.mute !== undefined) void setSystem(c);
+    }
+    level.current = { ...now, volume: next, muted: mute };
+    setVolume(next);
+    setMuted(mute);
+  }, []);
+  const toggleMute = useCallback(() => change(level.current.volume, !level.current.muted), [change]);
+
   useEffect(() => {
     const v = media.current;
     if (!v) return;
-    v.volume = Math.min(1, volume);
-    v.muted = muted;
+    // Linked, the element plays at full level and the computer's volume and mute do the rest.
+    v.volume = linked ? 1 : elementVolume(volume);
+    v.muted = !linked && muted;
     // Past 100% the element stays at full volume and the sound server's stream carries the rest.
-    // WebKitGTK plays through that same stream and sets it from the element's volume on a
-    // cube-root scale, so leaving a boost hands back that level.
-    if (!compact && volume > 1) {
+    // WebKitGTK plays through that same stream and sets it to the cube root of the element's volume.
+    if (!compact && volume > 1 && !systemOver.current) {
       boosted = true;
       setStreamLevel(Math.round(volume * 100)).then((ok) => !ok && setBoostFailed(true));
     } else if (!compact && boosted) {
       boosted = false;
-      void setStreamLevel(Math.round(Math.cbrt(volume) * 100));
+      void setStreamLevel(linked ? 100 : Math.round(volume * 100));
     }
     lastVolume = volume;
     lastMuted = muted;
-    localStorage.setItem(VOLUME_KEY, String(volume));
-  }, [volume, muted, src, compact]);
+    if (!linked) localStorage.setItem(VOLUME_KEY, String(volume));
+  }, [volume, muted, src, compact, linked]);
   // A closed player ends its boost.
   useEffect(
     () => () => {
@@ -209,17 +306,13 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     },
     [compact],
   );
-  const max = boostFailed ? 1 : MAX_VOLUME;
   /** Changes the volume from the keys or the wheel, and shows the new level over the picture. */
   const nudge = useCallback(
     (by: number) => {
-      setVolume((x) => Math.min(max, clampVolume(x + by)));
-      setMuted(false);
-      setShowVolume(true);
-      window.clearTimeout(volumeTimer.current);
-      volumeTimer.current = window.setTimeout(() => setShowVolume(false), 1000);
+      change(level.current.volume + by);
+      flashVolume();
     },
-    [max],
+    [change, flashVolume],
   );
   useEffect(() => () => window.clearTimeout(volumeTimer.current), []);
   useEffect(() => {
@@ -271,7 +364,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
     else if (k === "arrowright" || k === "l") skip(1);
     else if (k === "arrowup") nudge(0.05);
     else if (k === "arrowdown") nudge(-0.05);
-    else if (k === "m") setMuted((m) => !m);
+    else if (k === "m") toggleMute();
     else if (k === "f" && !audio) fullscreen();
     else if ((k === "," || k === ".") && v.paused) seek(v.currentTime + (k === "," ? -1 : 1) / 30);
     else if (k === "home") seek(0);
@@ -377,8 +470,8 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           const v = e.currentTarget;
           setDuration(v.duration);
           if (v.videoWidth) setSize({ w: v.videoWidth, h: v.videoHeight });
-          v.volume = Math.min(1, volume);
-          v.muted = muted;
+          v.volume = linked ? 1 : elementVolume(volume);
+          v.muted = !linked && muted;
           v.playbackRate = speed;
           const r = loadResume()[path];
           if (r && v.duration >= resumeMin(audio) && r.t < v.duration - 15) {
@@ -412,7 +505,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
       )}
       {showVolume && !error && (
         <div role="status" className={cx("num pointer-events-none absolute top-4 right-4 z-10 rounded-md px-3 py-1.5 text-title font-medium", audio ? "border border-line bg-raised text-fg" : "bg-black/70 text-white")}>
-          Volume {Math.round(volume * 100)}%
+          {muted ? "Muted" : `Volume ${Math.round(volume * 100)}%`}
         </div>
       )}
       {jump && !error && (
@@ -491,7 +584,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
           <Btn label="Forward 10 seconds (→)" onClick={() => skip(1)} dark={!audio}>
             <SkipIcon dir={1} />
           </Btn>
-          <Btn label={muted ? "Unmute (M)" : "Mute (M)"} onClick={() => setMuted((m) => !m)} dark={!audio}>
+          <Btn label={muted ? "Unmute (M)" : "Mute (M)"} onClick={toggleMute} dark={!audio}>
             <VolumeIcon />
           </Btn>
           <VolumeSlider
@@ -499,10 +592,7 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
             muted={muted}
             max={max}
             dark={!audio}
-            onChange={(v) => {
-              setVolume(v);
-              setMuted(false);
-            }}
+            onChange={change}
             onWheel={nudge}
           />
           <span className={cx("num ml-2 font-mono text-meta", audio ? "text-fg-2" : "text-white/85")}>
@@ -529,25 +619,24 @@ export function VideoPlayer({ path, name, audio, compact, autoPlay, onOpen }: { 
 }
 
 /**
- * A rising wedge that fills as it gets louder, with a mark at 100% and the amplified part past
- * it in the warning color. The real control is a range input laid over the drawing.
+ * A rising wedge that fills as it gets louder, full at 100%, with any boost past that shown in the
+ * warning color. The real control is a range input laid over the drawing.
  */
 function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: number; muted: boolean; max: number; dark: boolean; onChange: (v: number) => void; onWheel: (by: number) => void }) {
   const W = 96;
   const H = 18;
-  const x = ((muted ? 0 : value) / max) * W;
-  const full = W / max;
+  // 100% fills the wedge; a boost turns its loud end to the warning color, further the more it is.
+  const level = muted ? 0 : value;
+  const boost = Math.max(0, level - 1) * W;
   const id = useId();
-  // Settle on exactly 100% when passing close to it.
-  const settle = (v: number) => (Math.abs(v - 1) < 0.04 ? 1 : v);
-  // The pointer sets the level under it. The range input's own mapping leaves out its hidden
+  // The pointer sets the level under it, and dragging on past the right end boosts. The range input's own mapping leaves out its hidden
   // thumb's width, so the fill would land beside the cursor.
   const fromPointer = (e: React.PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    onChange(settle(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * max));
+    onChange(Math.min(max, Math.max(0, (e.clientX - r.left) / r.width)));
   };
   return (
-    <div className="flex items-center gap-2" onWheel={(e) => e.deltaY && onWheel(e.deltaY < 0 ? 0.05 : -0.05)} title="Volume (↑ ↓, or scroll)">
+    <div className="flex items-center gap-2" onWheel={(e) => e.deltaY && onWheel(e.deltaY < 0 ? 0.05 : -0.05)} title={max > 1 ? `Volume (↑ ↓, or scroll). Past the end boosts to ${Math.round(max * 100)}%` : "Volume (↑ ↓, or scroll)"}>
       <div
         className="relative cursor-pointer touch-none rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
         style={{ width: W, height: H }}
@@ -565,9 +654,8 @@ function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: n
           </clipPath>
           <g clipPath={`url(#${id})`}>
             <rect width={W} height={H} className={dark ? "fill-white/25" : "fill-line-strong"} />
-            <rect width={Math.min(x, full)} height={H} className="fill-accent" />
-            {x > full && <rect x={full} width={x - full} height={H} className="fill-warn" />}
-            {max > 1 && <rect x={full - 0.5} width={1} height={H} className={dark ? "fill-black/70" : "fill-bg"} />}
+            <rect width={Math.min(1, level) * W} height={H} className="fill-accent" />
+            {boost > 0 && <rect x={W - boost} width={boost} height={H} className="fill-warn" />}
           </g>
         </svg>
         <input
@@ -578,7 +666,7 @@ function VolumeSlider({ value, muted, max, dark, onChange, onWheel }: { value: n
           value={muted ? 0 : value}
           aria-label="Volume"
           aria-valuetext={muted ? "Muted" : `${Math.round(value * 100)}%`}
-          onChange={(e) => onChange(settle(Number(e.target.value)))}
+          onChange={(e) => onChange(Number(e.target.value))}
           className="pointer-events-none absolute inset-0 m-0 size-full opacity-0"
         />
       </div>

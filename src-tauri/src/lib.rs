@@ -99,7 +99,7 @@ pub fn run() {
             app.manage(downloads::PendingOpen(std::sync::Mutex::new(downloads::file_arg(&args, &cwd))));
             downloads::spawn(app.handle().clone());
             app.manage(media_server::MediaServer::start()?);
-            player_volume::spawn_watcher();
+            player_volume::spawn_watcher(app.handle().clone());
             // A login start with --background runs without a window until Deck is opened.
             if downloads::started_in_background() {
                 if let Some(w) = app.get_webview_window("main") {
@@ -213,6 +213,7 @@ pub fn run() {
             network::net_wifi_share,
             network::net_hotspot,
             sound::sound_status,
+            sound::sound_level,
             firmware::fw_status,
             firmware::fw_refresh,
             firmware::fw_update,

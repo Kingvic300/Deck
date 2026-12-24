@@ -1,7 +1,7 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
 import { convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
-import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, BusyProcess, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
+import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, SoundLevel, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, BusyProcess, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -80,7 +80,7 @@ export const api = {
   dataUrl: (path: string) => call<string>("fs_data_url", { path }),
   /** Address the player streams a video or audio file from (Deck's built-in media server). */
   mediaUrl: (path: string) => call<string>("media_url", { path }),
-  /** Sets the level of Deck's sound stream in percent, up to 200; false when it can't. */
+  /** Sets the level of Deck's sound stream in percent, up to 125; false when it can't. */
   playerVolume: (level: number) => call<boolean>("player_volume", { level }),
   backgroundSet: (enabled: boolean) => call<void>("background_set", { enabled }),
   pendingOpen: () => call<string | null>("pending_open"),
@@ -151,6 +151,9 @@ export const api = {
   wifiShare: (uuid: string) => call<WifiShare>("net_wifi_share", { uuid }),
   hotspot: (on: boolean, ssid?: string, password?: string) => call<void>("net_hotspot", { on, ssid: ssid ?? null, password: password ?? null }),
   sound: () => call<Sound>("sound_status"),
+  /** The computer's own volume in percent, the one the volume keys change; null without a sound server. */
+  soundLevel: () => call<SoundLevel | null>("sound_level"),
+  onSoundLevel: (cb: (l: SoundLevel) => void): Promise<UnlistenFn> => (isTauri ? listen<SoundLevel>("output-level", (e) => cb(e.payload)) : Promise.resolve(() => {})),
   firmware: () => call<Firmware>("fw_status"),
   firmwareRefresh: () => call<void>("fw_refresh"),
   firmwareUpdate: (id: string) => call<string>("fw_update", { id }),

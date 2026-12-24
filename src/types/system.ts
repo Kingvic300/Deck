@@ -396,6 +396,10 @@ export interface SoundApp {
   sink: number;
   corked: boolean;
 }
+export interface SoundLevel {
+  volume: number;
+  mute: boolean;
+}
 export interface Sound {
   available: boolean;
   server: string | null;
