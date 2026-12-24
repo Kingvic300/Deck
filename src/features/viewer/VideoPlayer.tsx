@@ -77,7 +77,7 @@ async function setSystem(change: SystemChange) {
   while (systemWaiting) {
     const next: SystemChange = systemWaiting;
     systemWaiting = null;
-    await api.soundSet("output", "@DEFAULT_SINK@", next).catch(() => {});
+    await api.soundSetLevel(next).catch(() => {});
   }
   systemSending = false;
 }

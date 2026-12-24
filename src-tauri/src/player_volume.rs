@@ -4,15 +4,13 @@
 //! buffer to lag behind the picture, hold sound after pause or crackle when it runs dry, as an
 //! amplifier inside the page did.
 
-use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::mpsc;
 use std::time::Duration;
 
 use tauri::{AppHandle, Emitter};
 
-use crate::{error::AppResult, exec, sound};
+use crate::{error::AppResult, pulse, sound};
 
 /// The boost, in percent, that new streams get; 0 when there is none. Under 100% the stream is left
 /// to WebKit, which sets it from the player's own volume (the same setting, on a cube-root scale).
@@ -44,19 +42,7 @@ fn ours(mut pid: u32) -> bool {
 
 /// Sets every one of Deck's playback streams that isn't at it yet to a level in percent.
 fn apply(level: u32) -> AppResult<()> {
-    for s in sound::list("sink-inputs")? {
-        let pid = s["properties"]["application.process.id"].as_str().and_then(|p| p.parse().ok());
-        let at = s["volume"].as_object().and_then(|o| o.values().next()).and_then(|c| c["value_percent"].as_str()).map(|p| p.trim_end_matches('%').parse::<u32>().ok());
-        if at.flatten() == Some(level) {
-            continue;
-        }
-        if let (Some(pid), Some(i)) = (pid, s["index"].as_u64()) {
-            if ours(pid) {
-                exec::run_ok("pactl", &["set-sink-input-volume", &i.to_string(), &format!("{level}%")], exec::SHORT)?;
-            }
-        }
-    }
-    Ok(())
+    pulse::set_streams(level, ours)
 }
 
 /// Watches the sound server. While a boost is on it puts it back on Deck's streams: WebKit resets the
@@ -77,35 +63,26 @@ pub fn spawn_watcher(app: AppHandle) {
             }
         }
     });
-    std::thread::spawn(move || {
-        while crate::environment::which("pactl").is_some() {
-            watch(&changed);
-            // The sound server went away, as when it restarts; follow the new one.
-            std::thread::sleep(Duration::from_secs(3));
-        }
+    std::thread::spawn(move || loop {
+        let _ = changed.send(());
+        let _ = pulse::watch(|c| match c {
+            pulse::Change::Output => {
+                let _ = changed.send(());
+            }
+            pulse::Change::Stream => {
+                let boost = BOOST.load(Ordering::Relaxed);
+                if boost > 0 {
+                    let _ = apply(boost);
+                }
+            }
+        });
+        // The sound server went away, as when it restarts, or isn't up yet.
+        std::thread::sleep(Duration::from_secs(3));
     });
 }
 
-fn watch(changed: &mpsc::Sender<()>) {
-    let Ok(mut child) = Command::new("pactl").arg("subscribe").env("LC_ALL", "C").stdout(Stdio::piped()).stderr(Stdio::null()).spawn() else { return };
-    if let Some(out) = child.stdout.take() {
-        let _ = changed.send(());
-        for line in BufReader::new(out).lines().map_while(Result::ok) {
-            // "server" changes include a new default output.
-            if line.contains("'change' on sink #") || line.contains("'change' on server") {
-                let _ = changed.send(());
-            }
-            let boost = BOOST.load(Ordering::Relaxed);
-            if boost > 0 && (line.contains("'new' on sink-input") || line.contains("'change' on sink-input")) {
-                let _ = apply(boost);
-            }
-        }
-    }
-    let _ = child.wait();
-}
-
 /// Sets Deck's stream level in percent, up to MAX. Past 100 it is a boost that new streams get
-/// as well; at or under 100 it ends the boost. Returns false when it can't be done (no pactl), so
+/// as well; at or under 100 it ends the boost. Returns false when it can't be done (no sound server), so
 /// the player keeps to 100%.
 #[tauri::command]
 pub async fn player_volume(level: u32) -> AppResult<bool> {

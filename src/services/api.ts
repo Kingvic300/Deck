@@ -153,6 +153,7 @@ export const api = {
   sound: () => call<Sound>("sound_status"),
   /** The computer's own volume in percent, the one the volume keys change; null without a sound server. */
   soundLevel: () => call<SoundLevel | null>("sound_level"),
+  soundSetLevel: (change: { volume?: number; mute?: boolean }) => call<void>("sound_set_level", { volume: change.volume ?? null, mute: change.mute ?? null }),
   onSoundLevel: (cb: (l: SoundLevel) => void): Promise<UnlistenFn> => (isTauri ? listen<SoundLevel>("output-level", (e) => cb(e.payload)) : Promise.resolve(() => {})),
   firmware: () => call<Firmware>("fw_status"),
   firmwareRefresh: () => call<void>("fw_refresh"),

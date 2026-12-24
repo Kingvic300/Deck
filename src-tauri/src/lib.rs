@@ -25,6 +25,7 @@ mod player_volume;
 mod power;
 mod printers;
 mod processes;
+mod pulse;
 mod screen;
 mod security;
 mod services;
@@ -214,6 +215,7 @@ pub fn run() {
             network::net_hotspot,
             sound::sound_status,
             sound::sound_level,
+            sound::sound_set_level,
             firmware::fw_status,
             firmware::fw_refresh,
             firmware::fw_update,

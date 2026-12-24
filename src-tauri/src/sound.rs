@@ -58,7 +58,7 @@ pub struct Sound {
     pub apps: Vec<AppStream>,
 }
 
-pub(crate) fn list(kind: &str) -> AppResult<Vec<Value>> {
+fn list(kind: &str) -> AppResult<Vec<Value>> {
     let out = exec::run_ok("pactl", &["-f", "json", "list", kind], exec::SHORT)?;
     Ok(serde_json::from_str::<Value>(&out)?.as_array().cloned().unwrap_or_default())
 }
@@ -136,10 +136,7 @@ pub struct Level {
 
 /// None when there is no sound server or no output.
 pub fn output_level() -> Option<Level> {
-    let default = exec::run_ok("pactl", &["get-default-sink"], exec::SHORT).ok()?;
-    let sinks = list("sinks").ok()?;
-    let sink = sinks.iter().find(|v| v["name"].as_str() == Some(default.trim()))?;
-    Some(Level { volume: percent(sink), mute: sink["mute"].as_bool().unwrap_or(false) })
+    crate::pulse::output_level().ok().map(|(volume, mute)| Level { volume, mute })
 }
 
 /// Device names come from pactl itself; still refuse anything that could read as an option.
@@ -255,6 +252,11 @@ pub async fn sound_status() -> AppResult<Sound> {
 #[tauri::command]
 pub async fn sound_level() -> AppResult<Option<Level>> {
     blocking(|| Ok(output_level())).await
+}
+
+#[tauri::command]
+pub async fn sound_set_level(volume: Option<u32>, mute: Option<bool>) -> AppResult<()> {
+    blocking(move || crate::pulse::set_output(volume.map(|v| v.min(100)), mute)).await
 }
 
 #[tauri::command]
