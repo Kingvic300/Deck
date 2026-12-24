@@ -37,6 +37,7 @@ mod storage;
 mod sysfs;
 mod terminal;
 mod tray;
+mod updates;
 mod users;
 mod utilities;
 mod watch;
@@ -84,6 +85,7 @@ pub fn run() {
                 log::warn!("tray icon unavailable: {e}");
             }
             app.manage(monitor);
+            app.manage(updates::Pending::default());
             app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
             app.manage(std::sync::Arc::new(terminal::Terminals::default()));
             app.manage(std::sync::Arc::new(logs::Follower::default()));
@@ -126,6 +128,9 @@ pub fn run() {
             downloads::app_quit,
             media_server::media_url,
             player_volume::player_volume,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
             commands::get_environment,
             commands::metrics_latest,
             commands::metrics_history,

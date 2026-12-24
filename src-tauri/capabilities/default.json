@@ -10,7 +10,6 @@
     "opener:allow-open-url",
     "dialog:allow-save",
     "dialog:allow-open",
-    "updater:default",
     "process:allow-restart"
   ]
 }

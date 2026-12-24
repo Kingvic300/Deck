@@ -5,7 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Download, RefreshCw } from "lucide-react";
-import { isTauri } from "./api";
+import { api, isTauri } from "./api";
 import { useSettings } from "../stores/settings";
 import { Button } from "../components/ui";
 
@@ -24,12 +24,12 @@ function useUpdaterState() {
   const { settings, loaded } = useSettings();
   const [state, setState] = useState<UpdateState>({ kind: "idle" });
   const busy = useRef(false);
-  const pending = useRef<{ install: () => Promise<void> } | null>(null);
+  const downloaded = useRef(false);
   const report = useRef(false);
 
   /** Returns false when the check couldn't complete, so the caller can retry sooner. */
   const check = useCallback(async (manual = false) => {
-    if (!isTauri || pending.current) return true;
+    if (!isTauri || downloaded.current) return true;
     if (busy.current) {
       if (manual) {
         report.current = true;
@@ -41,35 +41,22 @@ function useUpdaterState() {
     report.current = manual;
     if (manual) setState({ kind: "checking" });
     try {
-      const { check } = await import("@tauri-apps/plugin-updater");
-      const update = await check({ timeout: 30_000 });
+      const update = await api.updateCheck();
       if (!update) {
         if (report.current) setState({ kind: "latest" });
         return true;
       }
-      let total = 0;
-      let done = 0;
-      setState({ kind: "downloading", version: update.version, progress: null });
-      await update.download(
-        (e) => {
-          if (e.event === "Started") total = e.data.contentLength ?? 0;
-          if (e.event === "Progress") {
-            done += e.data.chunkLength;
-            setState({ kind: "downloading", version: update.version, progress: total ? Math.round((100 * done) / total) : null });
-          }
-        },
-        { timeout: 5 * 60_000 },
-      );
-      pending.current = update;
-      setState({ kind: "ready", version: update.version, notes: update.body });
+      const { version } = update;
+      setState({ kind: "downloading", version, progress: null });
+      await api.updateDownload((progress) => {
+        if (busy.current) setState({ kind: "downloading", version, progress });
+      });
+      downloaded.current = true;
+      setState({ kind: "ready", version, notes: update.notes ?? undefined });
       return true;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      setState(
-        report.current
-          ? { kind: "error", message: /timed? ?out|connect|dns|network/i.test(message) ? "Couldn’t reach GitHub. Check your internet connection and try again." : message }
-          : { kind: "idle" },
-      );
+      setState(report.current ? { kind: "error", message } : { kind: "idle" });
       return false;
     } finally {
       busy.current = false;
@@ -78,8 +65,8 @@ function useUpdaterState() {
   }, []);
 
   const restart = useCallback(async () => {
-    if (!pending.current) return;
-    await pending.current.install();
+    if (!downloaded.current) return;
+    await api.updateInstall();
     const { relaunch } = await import("@tauri-apps/plugin-process");
     await relaunch();
   }, []);

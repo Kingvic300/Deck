@@ -1,5 +1,5 @@
 // Typed wrappers around Deck's Tauri commands. All system access goes through here.
-import { convertFileSrc, invoke } from "@tauri-apps/api/core";
+import { Channel, convertFileSrc, invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type { DataUse, DateTimeInfo, Firmware, HostEntry, HostsDns, NightLight, Printing, FoundPrinter, Share, DiskImage, StartupDisks, UsersInfo, ImportSummary, ScanProgress, Sound, SoundLevel, WifiSaved, WifiShare, Downloaded, Viewable, DeskSetting, DisplayOutput, AppNotification, BackupJob, BackupRun, BackupTools, Rule, RuleRun, Snapshot, HealthFinding, LogEntry, LogQuery, DbService, DockerInfo, EnvInfo, LocalServer, Repo, RepoDetails, SshHost, SshKey, Toolchain, AuthorizedKey, DeviceUse, Finding, Firewall, HistoryFile, Bluetooth, Check, NetOverview, Speed, AptDetails, Autostart, Boot, CronJob, DesktopApp, Hardware, HistoryEntry, Installed, MemoryModule, Package, PowerInfo, Repository, ScreenTimeouts, Service, ServiceDetails, Timer, Update, Analysis, Benchmark, BlockDevice, BusyProcess, CleanupCategory, DuplicateGroup, FoundFile, Scan, Smart, AppError, DirSize, ProcessDetails, ProcessRow, Socket, Environment, FileProperties, Listing, Metrics, Operation, Place, Preview, SearchResult, TrashEntry } from "../types/system";
 
@@ -52,6 +52,9 @@ export type Settings = {
 };
 
 export const api = {
+  updateCheck: () => call<{ version: string; notes: string | null } | null>("update_check"),
+  updateDownload: (onProgress: (percent: number | null) => void) => call<void>("update_download", { onProgress: new Channel(onProgress) }),
+  updateInstall: () => call<void>("update_install"),
   environment: () => call<Environment>("get_environment"),
   metricsLatest: () => call<Metrics | null>("metrics_latest"),
   metricsHistory: () => call<Metrics[]>("metrics_history"),
