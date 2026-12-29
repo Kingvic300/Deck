@@ -160,6 +160,10 @@ fn access(path: &Path, want: u32) -> bool {
     bits & want == want
 }
 
+pub(crate) fn writable(path: &Path) -> bool {
+    access(path, W_OK)
+}
+
 fn current_uid() -> u32 {
     static UID: OnceLock<u32> = OnceLock::new();
     *UID.get_or_init(|| fs::metadata("/proc/self").map(|m| m.uid()).unwrap_or(u32::MAX))

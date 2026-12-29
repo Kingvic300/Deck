@@ -1,5 +1,6 @@
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { cx, PageHeader, Panel, SettingRow } from "../../components/ui";
+import { COLOR_THEMES } from "../../themes";
 import { useSettings } from "../../stores/settings";
 import type { Settings } from "../../services/api";
 
@@ -32,7 +33,31 @@ export default function Appearance() {
             ))}
           </div>
         </SettingRow>
-        <SettingRow title="Accent color" description="Used for highlights, charts and the active item.">
+        <SettingRow title="Color theme" description="Changes every surface, dark and light. It brings its own accent color.">
+          <div className="grid grid-cols-6 gap-2" role="radiogroup" aria-label="Color theme">
+            {["", ...Object.keys(COLOR_THEMES)].map((id) => {
+              const t = COLOR_THEMES[id];
+              const c = t?.dark ?? t?.light;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="radio"
+                  aria-checked={settings.colorTheme === id}
+                  onClick={() => set("colorTheme", id)}
+                  className={cx("w-20 overflow-hidden rounded-md border text-left text-meta", settings.colorTheme === id ? "border-accent text-fg" : "border-line text-fg-2 hover:border-line-strong")}
+                >
+                  <span className="flex h-7 items-end gap-1 p-1" style={{ background: c?.bg ?? "#0b0b0c" }}>
+                    <span className="h-4 w-6 rounded-xs" style={{ background: c?.surface ?? "#1c1c1e" }} />
+                    <span className="size-2 rounded-full" style={{ background: c?.accent ?? "#3cc8dc" }} />
+                  </span>
+                  <span className="block truncate px-1.5 py-0.5">{t?.name ?? "Deck"}</span>
+                </button>
+              );
+            })}
+          </div>
+        </SettingRow>
+        <SettingRow title="Accent color" description={settings.colorTheme ? "The color theme sets the accent. Choose the Deck theme to pick your own." : "Used for highlights, charts and the active item."}>
           <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Accent color">
             {ACCENTS.map((c) => (
               <button

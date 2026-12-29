@@ -78,6 +78,15 @@ const MIGRATIONS: &[&str] = &[
         read   INTEGER NOT NULL DEFAULT 0
     );",
     "ALTER TABLE clipboard ADD COLUMN image TEXT;",
+    "CREATE TABLE file_tags (
+        path TEXT NOT NULL,
+        tag  TEXT NOT NULL,
+        PRIMARY KEY (path, tag)
+    ) WITHOUT ROWID;
+    CREATE TABLE file_rules (
+        id   INTEGER PRIMARY KEY AUTOINCREMENT,
+        json TEXT NOT NULL
+    );",
 ];
 
 pub struct Db(Mutex<Connection>);

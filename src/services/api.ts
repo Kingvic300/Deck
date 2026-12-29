@@ -13,7 +13,7 @@ export class CommandError extends Error {
   }
 }
 
-async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
+export async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
   if (!isTauri) throw new CommandError({ kind: "unsupported", message: "Deck's system features need the desktop app. Run it with `npm run tauri dev`." });
   try {
     return await invoke<T>(cmd, args);
@@ -22,6 +22,10 @@ async function call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> 
     throw new CommandError({ kind: "other", message: String(e) });
   }
 }
+
+/** "list" is the details view, "compact" the plain list. */
+export type FilesView = "list" | "grid" | "columns" | "cards" | "compact" | "photos";
+export type SortBy = { key: "name" | "size" | "modified" | "type"; dir: 1 | -1 };
 
 export type Settings = {
   theme: "dark" | "light" | "system";
@@ -39,7 +43,27 @@ export type Settings = {
   terminalShell: string;
   dashboardWidgets: string[];
   filesShowHidden: boolean;
-  filesView: "list" | "grid";
+  filesView: FilesView;
+  /** Folders with a view of their own. */
+  filesFolderViews: Record<string, FilesView>;
+  filesSidebar: boolean;
+  filesPreview: boolean;
+  /** Folders in the sidebar's Pinned section; empty means your user folders. */
+  filesPinned: string[];
+  filesRestoreTabs: boolean;
+  filesSession: unknown;
+  filesSessions: Record<string, unknown>;
+  filesSort: SortBy[];
+  filesGroup: "none" | "type" | "modified" | "size" | "name" | "tag";
+  filesGit: boolean;
+  filesFullDates: boolean;
+  filesSingleClick: boolean;
+  /** MiB per second for copies; 0 is no limit. */
+  filesSpeedLimit: number;
+  /** A colour theme from src/themes.ts, or "". */
+  colorTheme: string;
+  nearbyEnabled: boolean;
+  nearbyAutoAccept: boolean;
   downloadAction: "open" | "notify" | "off";
   runInBackground: boolean;
   audioAutoSwitch: boolean;

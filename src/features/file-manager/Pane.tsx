@@ -1,526 +1,879 @@
 // One folder view with its own history, selection and dialogs. The file manager shows one or
-// two of these (dual pane) per tab.
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type MouseEvent as RMouseEvent } from "react";
-import { trashWithUndo } from "../../utils/trash";
+// two of these (dual pane) per tab. A pane can also be at Home, a tag, or inside an archive.
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type HTMLAttributes, type MouseEvent as RMouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
-  ArrowLeft, ArrowRight, ArrowUp, Archive, ChevronRight, ClipboardPaste, Copy, ExternalLink, Eye, EyeOff, FilePlus, FolderInput, FolderOpen, FolderPlus, Info,
-  LayoutGrid, List, PackageOpen, Pencil, RefreshCw, Scissors, Trash2, X, Disc,
-  Home as HomeIcon,
-  ShieldCheck,
+  Archive, ArrowLeftRight, ArrowRightLeft, ArrowUpDown, BetweenVerticalStart, CheckCheck, ChevronDown, CirclePlus, ClipboardPaste, Columns3, Copy, CopyPlus, Disc, Ellipsis, ExternalLink, Eye,
+  FilePlus, FolderInput, FolderOpen, FolderPlus, FolderTree, GitBranch, GitCompare, Grid2x2, Images, Inbox, LayoutGrid, Link, List, ListFilter, PackageOpen, PanelRight, PanelTop,
+  Pin, Redo2, RefreshCw, Rows3, Scissors, Search, Send, ShieldCheck, SquareTerminal, Tag as TagIcon, TextCursorInput, Trash2, Undo2, Wrench, X, type LucideIcon,
 } from "lucide-react";
+import { api, errorMessage, type FilesView, type Settings, type SortBy } from "../../services/api";
+import { files, type ArchiveListing, type Difference, type GitView } from "../../services/files";
 import { navigate } from "../../hooks/useRoute";
 import { useEnvironment } from "../../stores/environment";
-import { BatchRename } from "./BatchRename";
-import { api, errorMessage } from "../../services/api";
 import { useSettings } from "../../stores/settings";
 import { cx, Skeleton } from "../../components/ui";
-import { NoMatches, SearchField } from "../../components/Filters";
+import { ConfirmDialog, PromptDialog } from "../../components/dialog";
+import { toast } from "../../components/Toast";
 import { matcher } from "../../utils/filter";
-import { openFile } from "./tabs";
-import { PromptDialog } from "../../components/dialog";
-import { bytes, fmtDate } from "../../utils/format";
-import type { FileEntry, Listing } from "../../types/system";
-import { iconFor, isDirLike, typeLabel } from "./icons";
-import { PropertiesPanel } from "./Properties";
+import { trashWithUndo } from "../../utils/trash";
+import { bytes } from "../../utils/format";
+import type { FileEntry, Place } from "../../types/system";
+import { canDrop, dragData, drop as dropFiles, extract, keysFree, passwords, pressed, putInto, warn } from "./actions";
+import { AddressBar, type SearchState } from "./AddressBar";
+import { BatchRename } from "./BatchRename";
 import { ContextMenu, type MenuItem } from "./ContextMenu";
-import { FolderThumb, QuickLook, Thumbnail } from "./Media";
+import { ArchiveDialog, ConvertDialog, DiffDialog } from "./Dialogs";
+import { HomePage } from "./Home";
+import { isDirLike } from "./icons";
+import { JobStrip } from "./Jobs";
+import { ARCHIVE, archiveChildren, archivePath, capital, HOME, isReal, locationName, parentLocation, parseArchive, TAG_COLOR, TAGS } from "./locations";
+import { mediaKind, QuickLook } from "./Media";
+import { PropertiesPanel } from "./Properties";
+import { groupEntries, nextSort, sortEntries } from "./sorting";
+import { addToShelf, changed, countSize, jobEnded, pasteInto, runUndo, setClipboard, toggleTag, useClipboard, useCounting, useSizes, useTags, useUndo, useVersion } from "./store";
+import { baseName, dirName, openFile } from "./tabs";
+import { Items } from "./Views";
 
-type SortKey = "name" | "size" | "modified" | "type";
-type Dialog = { kind: "new-folder" } | { kind: "new-file" } | { kind: "rename"; entry: FileEntry } | { kind: "batch-rename"; paths: string[] } | { kind: "archive"; paths: string[] } | null;
+type Shown = { at: string; entries: FileEntry[]; hidden: number; writable: boolean; note?: string };
+type Dialog =
+  | { kind: "new-folder" | "new-file" }
+  | { kind: "rename"; entry: FileEntry }
+  | { kind: "batch-rename" | "archive" | "convert" | "delete" | "group"; paths: string[] }
+  | { kind: "diff"; a: string; b: string }
+  | { kind: "password"; file: string; then: () => void };
 
-/** Copy/cut buffer shared by every pane and tab. */
-let clipboard: { paths: string[]; cut: boolean } | null = null;
-
-const DRAG_TYPE = "application/x-deck-paths";
-const ARCHIVE = /\.(zip|tar|tar\.gz|tgz)$/i;
-
-function compare(a: FileEntry, b: FileEntry, key: SortKey, dir: 1 | -1): number {
-  const da = isDirLike(a) ? 0 : 1;
-  const db = isDirLike(b) ? 0 : 1;
-  if (da !== db) return da - db; // folders first, whatever the order
-  let r = 0;
-  if (key === "size") r = a.size - b.size;
-  else if (key === "modified") r = (a.modified ?? 0) - (b.modified ?? 0);
-  else if (key === "type") r = typeLabel(a).localeCompare(typeLabel(b));
-  if (r === 0) r = a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" });
-  return r * dir;
-}
-
+export type Command = { id: string; label: string; icon: LucideIcon; keys?: string[]; enabled: boolean; run: () => void };
+/** What the file manager around it may ask of the focused pane. */
+export type PaneHandle = { commands: Command[]; go: (p: string) => void; selected: string[] };
 export type NavRequest = { path: string; seq: number } | null;
+export type Compared = { left: string; right: string; result: Record<string, Difference> } | null;
+
+export const VIEWS: { id: FilesView; label: string; icon: LucideIcon }[] = [
+  { id: "list", label: "Details", icon: Rows3 },
+  { id: "compact", label: "List", icon: List },
+  { id: "grid", label: "Grid", icon: LayoutGrid },
+  { id: "cards", label: "Cards", icon: Grid2x2 },
+  { id: "columns", label: "Columns", icon: Columns3 },
+  { id: "photos", label: "Photos", icon: Images },
+];
+const SORTS: { key: SortBy["key"]; label: string }[] = [
+  { key: "name", label: "Name" },
+  { key: "modified", label: "Date modified" },
+  { key: "type", label: "Type" },
+  { key: "size", label: "Size" },
+];
+const GROUPS: { id: Settings["filesGroup"]; label: string }[] = [
+  { id: "none", label: "No groups" },
+  { id: "name", label: "Name" },
+  { id: "modified", label: "Date modified" },
+  { id: "type", label: "Type" },
+  { id: "size", label: "Size" },
+  { id: "tag", label: "Tag" },
+];
+const DOC = /\.(pdf|docx?|odt|rtf|xlsx?|ods|csv|pptx?|odp|txt|md|epub)$/i;
+type Kind = "all" | "folder" | "image" | "video" | "audio" | "document" | "archive";
+const KINDS: { id: Kind; label: string }[] = [
+  { id: "all", label: "Everything" },
+  { id: "folder", label: "Folders" },
+  { id: "image", label: "Pictures" },
+  { id: "video", label: "Videos" },
+  { id: "audio", label: "Sound" },
+  { id: "document", label: "Documents" },
+  { id: "archive", label: "Archives" },
+];
+const ofKind = (e: FileEntry, k: Kind) => k === "all" || (k === "folder" ? isDirLike(e) : !isDirLike(e) && (k === "document" ? DOC.test(e.name) : k === "archive" ? ARCHIVE.test(e.name) : mediaKind(e.name) === k));
+
+/** Back and forward of every pane, so switching tabs keeps them. */
+const history = new Map<string, { back: string[]; forward: string[] }>();
+const NONE: ReadonlySet<string> = new Set();
 
 export function Pane({
+  id,
+  side,
   initialPath,
   request,
   focused,
+  active,
+  places,
+  bar,
   onFocus,
   onPath,
-  onChanged,
-  refreshKey,
-  otherPanePath,
-  trailing,
+  onOpenTab,
+  other,
+  compared,
+  onCompare,
+  onSend,
+  onRules,
+  handle,
 }: {
+  id: string;
+  side: "left" | "right";
   initialPath: string;
   request: NavRequest;
   focused: boolean;
+  /** Is the pane on screen and not behind an open file? Keys do nothing otherwise. */
+  active: boolean;
+  places: Place[];
+  /** Where the address bar goes; only the focused pane shows one. */
+  bar: HTMLElement | null;
   onFocus: () => void;
   onPath: (p: string) => void;
-  onChanged: () => void;
-  /** Extra buttons at the end of this pane's toolbar (new tab, dual pane). */
-  trailing?: React.ReactNode;
-  /** Changes whenever any pane modified files, so every pane reloads. */
-  refreshKey: number;
-  /** Folder shown in the other pane, for "Copy to other pane". */
-  otherPanePath: string | null;
+  onOpenTab: (p: string) => void;
+  /** Where the other pane is, when there is one. */
+  other: string | null;
+  compared: Compared;
+  onCompare: (how: { contents: boolean; deep: boolean } | null) => void;
+  onSend: (paths: string[]) => void;
+  onRules: (folder: string) => void;
+  handle: { current: PaneHandle | null };
 }) {
   const { settings, set } = useSettings();
-  const [path, setPath] = useState(initialPath);
-  const [back, setBack] = useState<string[]>([]);
-  const [forward, setForward] = useState<string[]>([]);
-  const [listing, setListing] = useState<Listing | null>(null);
+  const { env } = useEnvironment();
+  const home = env?.home ?? places.find((p) => p.id === "home")?.path ?? null;
+  const [loc, setLoc] = useState(initialPath);
+  const [back, setBack] = useState<string[]>(() => history.get(id)?.back ?? []);
+  const [forward, setForward] = useState<string[]>(() => history.get(id)?.forward ?? []);
+  const [shown, setShown] = useState<Shown | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [notice, setNotice] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [anchor, setAnchor] = useState<string | null>(null);
-  const [filter, setFilter] = useState("");
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
-  const [dialog, setDialog] = useState<Dialog>(null);
+  const [selected, setSelected] = useState<ReadonlySet<string>>(NONE);
+  const [search, setSearch] = useState<SearchState>(null);
+  const [found, setFound] = useState<{ text: string; entries: FileEntry[]; truncated: boolean } | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [kind, setKind] = useState<Kind>("all");
+  const [editing, setEditing] = useState(false);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
-  const [showProps, setShowProps] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [look, setLook] = useState<number | null>(null);
+  const [git, setGit] = useState<GitView | null>(null);
+  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const anchor = useRef<string | null>(null);
+  const cursor = useRef<string | null>(null);
 
+  const version = useVersion();
+  const clipboard = useClipboard();
+  const undo = useUndo();
+  const tags = useTags();
+  const sizes = useSizes();
+  const counting = useCounting();
+
+  const arc = parseArchive(loc);
+  const real = isReal(loc);
   const showHidden = settings.filesShowHidden;
-  const view = settings.filesView;
+  const view = settings.filesFolderViews[loc] ?? settings.filesView;
+  const cut = useMemo(() => new Set(clipboard?.cut ? clipboard.paths : []), [clipboard]);
 
+  useEffect(() => void history.set(id, { back, forward }), [id, back, forward]);
+
+  /* ------------------------------------------------------------ loading */
+  const seq = useRef(0);
+  const listed = useRef<{ file: string; list: ArchiveListing } | null>(null);
   const load = useCallback(
-    async (p: string) => {
+    async (fresh: boolean) => {
+      const n = ++seq.current;
       setLoading(true);
+      const read = async (): Promise<Shown> => {
+        if (loc === HOME) return { at: loc, entries: [], hidden: 0, writable: false };
+        if (loc.startsWith("tag:")) return { at: loc, entries: await files.tagged(loc.slice(4)), hidden: 0, writable: false };
+        const a = parseArchive(loc);
+        if (a) {
+          let list = !fresh && listed.current?.file === a.file ? listed.current.list : null;
+          list ??= await files.archiveList(a.file, passwords.get(a.file) ?? null);
+          if (list.password) {
+            if (n === seq.current) setDialog({ kind: "password", file: a.file, then: () => load(true) });
+            throw new Error(list.password === "wrong" ? "That password does not open this archive." : "This archive has a password.");
+          }
+          listed.current = { file: a.file, list };
+          const entries = archiveChildren(list.items, a.inner).map((c): FileEntry => ({ name: c.name, path: archivePath(a.file, c.path), kind: c.isDir ? "dir" : "file", targetIsDir: false, size: c.size, modified: c.modified, mode: 0, hidden: false, readable: true }));
+          return { at: loc, entries, hidden: 0, writable: list.editable, note: list.truncated ? "This archive holds more than Deck lists." : undefined };
+        }
+        const l = await api.list(loc, showHidden);
+        return { at: loc, entries: l.entries, hidden: l.hiddenCount, writable: l.writable };
+      };
       try {
-        const l = await api.list(p, showHidden);
-        setListing(l);
+        const s = await read();
+        if (n !== seq.current) return;
+        setShown(s);
         setError(null);
-        onPath(l.path);
       } catch (e) {
+        if (n !== seq.current) return;
+        // Never leave another folder's items under this address.
+        setShown({ at: loc, entries: [], hidden: 0, writable: false });
         setError(errorMessage(e));
-      } finally {
-        setLoading(false);
       }
+      setLoading(false);
     },
-    [showHidden, onPath],
+    [loc, showHidden],
   );
-
+  useEffect(() => void load(false), [load]);
+  const seen = useRef(version);
   useEffect(() => {
-    load(path);
-  }, [path, load, refreshKey]);
+    if (seen.current === version) return;
+    seen.current = version;
+    load(true);
+  }, [version, load]);
+  // Another program may have changed the folder meanwhile.
+  useEffect(() => {
+    const again = () => load(false);
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [load]);
+  useEffect(() => onPath(loc), [loc, onPath]);
 
-  const pathRef = useRef(path);
-  const go = useCallback((p: string) => {
-    const cur = pathRef.current;
-    if (p === cur) return;
-    pathRef.current = p;
-    setBack((b) => [...b, cur]);
-    setForward([]);
-    setSelected(new Set());
-    setFilter("");
-    setPath(p);
+  const wantGit = settings.filesGit && real;
+  useEffect(() => {
+    let live = true;
+    if (!wantGit) return setGit(null);
+    files.git(loc).then((g) => live && setGit(g), () => live && setGit(null));
+    return () => {
+      live = false;
+    };
+  }, [loc, wantGit, shown]);
+
+  /* --------------------------------------------------------- navigation */
+  const place = useRef(loc);
+  const show = useCallback((p: string) => {
+    place.current = p;
+    setSelected(NONE);
+    setSearch(null);
+    setKind("all");
+    setError(null);
+    anchor.current = cursor.current = null;
+    listRef.current?.scrollTo(0, 0);
+    setLoc(p);
   }, []);
-
-  // Places column and "open in other pane" navigate this pane through a request.
+  const go = useCallback(
+    (p: string) => {
+      const cur = place.current;
+      if (p === cur) return;
+      setBack((b) => [...b.slice(-99), cur]);
+      setForward([]);
+      show(p);
+    },
+    [show],
+  );
+  // The places column and the palette navigate this pane through a request.
   useEffect(() => {
     if (request) go(request.path);
   }, [request, go]);
-
   const goBack = () => {
     const prev = back[back.length - 1];
-    if (!prev) return;
+    if (prev == null) return;
     setBack((b) => b.slice(0, -1));
-    setForward((f) => [path, ...f]);
-    setSelected(new Set());
-    setFilter("");
-    pathRef.current = prev;
-    setPath(prev);
+    setForward((f) => [loc, ...f]);
+    show(prev);
   };
   const goForward = () => {
     const next = forward[0];
-    if (!next) return;
+    if (next == null) return;
     setForward((f) => f.slice(1));
-    setBack((b) => [...b, path]);
-    setSelected(new Set());
-    setFilter("");
-    pathRef.current = next;
-    setPath(next);
+    setBack((b) => [...b, loc]);
+    show(next);
   };
-  const goUp = () => listing?.parent && go(listing.parent);
-
-  const entries = useMemo(() => {
-    const match = matcher(filter);
-    return (listing?.entries ?? []).filter((e) => match(e.name)).sort((a, b) => compare(a, b, sort.key, sort.dir));
-  }, [listing, filter, sort]);
-
-  const selectedEntries = entries.filter((e) => selected.has(e.path));
-
-  const run = async (what: () => Promise<unknown>, done?: string) => {
-    setNotice(done ? "Working…" : null);
-    try {
-      await what();
-      setNotice(done ?? null);
-    } catch (e) {
-      setNotice(null);
-      setError(errorMessage(e));
+  const up = parentLocation(loc);
+  const goUp = () => {
+    if (!up) return;
+    go(up);
+    // The folder just left is selected, so Enter goes back in.
+    setSelected(new Set([arc && !arc.inner ? arc.file : loc]));
+  };
+  // Typed by hand: a file opens, its folder shows.
+  const goTyped = async (p: string) => {
+    if (isReal(p)) {
+      const e = await api.properties(p).then((x) => x.entry, () => null);
+      if (e && !isDirLike(e)) return ARCHIVE.test(p) ? go(archivePath(p)) : openFile(p).catch(warn);
     }
-    onChanged();
+    go(p);
   };
 
-  const open = (e: FileEntry) => {
-    if (isDirLike(e)) {
-      if (!e.readable) return setError(`You don’t have permission to open “${e.name}”.`);
-      go(e.path);
-    } else openFile(e.path).catch((x) => setError(errorMessage(x)));
+  /* ------------------------------------------------------------- search */
+  const deepText = search?.deep && real ? search.text.trim() : "";
+  useEffect(() => {
+    if (deepText.length < 2) {
+      setFound(null);
+      setSearching(false);
+      return;
+    }
+    let live = true;
+    setSearching(true);
+    const t = setTimeout(() => {
+      api
+        .search(loc, deepText, showHidden)
+        .then((r) => live && !r.cancelled && setFound({ text: deepText, entries: r.entries, truncated: r.truncated }))
+        .catch((e) => live && warn(e))
+        .finally(() => live && setSearching(false));
+    }, 300);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [deepText, loc, showHidden, version]);
+
+  const deep = !!deepText && !!found;
+  const entries = useMemo(() => {
+    const known = new Map(Object.entries(sizes).map(([p, s]) => [p, s.bytes]));
+    const list = deep ? found!.entries : (shown?.entries ?? []);
+    const match = matcher(deep ? "" : (search?.text ?? ""));
+    return sortEntries(list.filter((e) => match(e.name) && ofKind(e, kind)), settings.filesSort, known);
+  }, [shown, deep, found, search, kind, settings.filesSort, sizes]);
+  const groups = useMemo(() => (loc === HOME ? null : groupEntries(entries, settings.filesGroup, tags)), [entries, settings.filesGroup, tags, loc]);
+  const picked = useMemo(() => entries.filter((e) => selected.has(e.path)), [entries, selected]);
+  const one = picked.length === 1 ? picked[0] : null;
+  const paths = picked.map((e) => e.path);
+  const canWrite = !!shown?.writable && shown.at === loc;
+  const names = (l: FileEntry[]) => (l.length === 1 ? `“${l[0].name}”` : `${l.length} items`);
+
+  /* ------------------------------------------------------------ actions */
+  const act = (p: Promise<unknown>, done?: string) =>
+    p.then(
+      () => {
+        if (done) toast(done);
+        changed();
+      },
+      (e) => {
+        warn(e);
+        changed();
+      },
+    );
+
+  const open = async (e: FileEntry) => {
+    if (isDirLike(e)) return e.readable ? go(e.path) : warn(new Error(`You don’t have permission to open “${e.name}”.`));
+    const a = parseArchive(e.path);
+    if (a) {
+      const peek = () => files.archivePeek(a.file, a.inner, passwords.get(a.file) ?? null).then(openFile);
+      const locked = listed.current?.list.items.some((i) => i.path === a.inner && i.encrypted);
+      if (locked && !passwords.has(a.file)) return setDialog({ kind: "password", file: a.file, then: () => peek().catch((x) => (passwords.delete(a.file), warn(x))) });
+      return peek().catch(warn);
+    }
+    if (ARCHIVE.test(e.name)) return go(archivePath(e.path));
+    openFile(e.path).catch(warn);
   };
 
-  const copy = (cut: boolean) => {
-    if (!selectedEntries.length) return;
-    clipboard = { paths: selectedEntries.map((e) => e.path), cut };
-    setNotice(`${cut ? "Cut" : "Copied"} ${selectedEntries.length === 1 ? `“${selectedEntries[0].name}”` : `${selectedEntries.length} items`}. Paste in any folder.`);
+  const unpack = async (file: string, dest: string, only: string[] = [], named = false) => {
+    try {
+      if ((await extract(file, dest, only, named)) === "password") setDialog({ kind: "password", file, then: () => extract(file, dest, only, named).catch(warn) });
+    } catch (e) {
+      warn(e);
+    }
   };
-  const transfer = (paths: string[], dest: string, mv: boolean) =>
-    run(() => api.transfer(paths, dest, mv), `${mv ? "Moved" : "Copied"} ${paths.length === 1 ? "1 item" : `${paths.length} items`}.`);
-  const paste = () => {
-    const c = clipboard;
-    if (!c || !listing) return;
-    if (c.cut) clipboard = null;
-    transfer(c.paths, listing.path, c.cut);
-  };
-  // Straight to the Trash with an Undo toast; nothing is lost, so no question first.
-  const askTrash = () => {
-    if (!selectedEntries.length) return;
-    const paths = selectedEntries.map((e) => e.path);
-    setSelected(new Set());
-    trashWithUndo(paths, onChanged).catch((e) => setError(errorMessage(e)));
-  };
+  const archivesPicked = real && picked.length > 0 && picked.every((e) => !isDirLike(e) && ARCHIVE.test(e.name));
 
-  const click = (e: RMouseEvent, entry: FileEntry) => {
-    const next = new Set(e.ctrlKey ? selected : []);
-    if (e.shiftKey && anchor) {
-      const a = entries.findIndex((x) => x.path === anchor);
-      const b = entries.findIndex((x) => x.path === entry.path);
-      const [lo, hi] = a < b ? [a, b] : [b, a];
-      entries.slice(lo, hi + 1).forEach((x) => next.add(x.path));
-    } else if (e.ctrlKey && selected.has(entry.path)) next.delete(entry.path);
-    else next.add(entry.path);
-    if (!e.shiftKey) setAnchor(entry.path);
+  const copy = (isCut: boolean) => {
+    if (arc) return warn(new Error("Drag items out of the archive, or use Extract."));
+    setClipboard(paths, isCut);
+    toast(`${isCut ? "Cut" : "Copied"} ${names(picked)}.`, { ms: 2500 });
+  };
+  const paste = (dest = loc) => {
+    const a = parseArchive(dest);
+    if (!a) return void pasteInto(dest).catch(warn);
+    if (!clipboard) return warn(new Error("Copy files in Deck first."));
+    putInto(clipboard.paths, dest, true).catch(warn);
+  };
+  const remove = () => {
+    if (!picked.length) return;
+    if (arc) return setDialog({ kind: "delete", paths });
+    setSelected(NONE);
+    // Straight to the Trash with an Undo toast; nothing is lost, so no question first.
+    trashWithUndo(paths, changed).catch(warn);
+  };
+  const editArchive = (action: "delete" | "rename" | "folder", items: string[], at: string) => files.archiveEdit(arc!.file, action, items, at, passwords.get(arc!.file) ?? null);
+
+  const setView = (v: FilesView) => {
+    const all = Object.entries({ ...settings.filesFolderViews }).filter(([k]) => k !== loc);
+    if (v !== settings.filesView) all.push([loc, v]);
+    set("filesFolderViews", Object.fromEntries(all.slice(-500))).catch(warn);
+  };
+  const terminal = () => navigate("terminal", { cwd: loc });
+  const pins = settings.filesPinned.length ? settings.filesPinned : places.filter((p) => p.id !== "root" && p.id !== "home").map((p) => p.path);
+  const pin = one && isDirLike(one) ? one.path : loc;
+
+  const some = picked.length > 0;
+  const own = some && !arc;
+  const toOther = other != null && isReal(other);
+  const C = (id: string, label: string, icon: LucideIcon, keys: string[] | undefined, enabled: boolean, run: () => void): Command => ({ id, label, icon, keys, enabled, run });
+  const commands: Command[] = [
+    C("open", "Open", FolderOpen, ["Enter"], !!one, () => open(one!)),
+    C("openTab", "Open in a new tab", PanelTop, ["Ctrl+Enter"], !!one && isDirLike(one), () => onOpenTab(one!.path)),
+    C("openWith", "Open with the default app", ExternalLink, undefined, !!one && own && !isDirLike(one), () => act(api.open(one!.path))),
+    C("look", "Quick look", Eye, ["Space"], !!one && own && one.kind === "file", () => setLook(entries.indexOf(one!))),
+    C("newFolder", "New folder…", FolderPlus, ["Ctrl+Shift+N"], canWrite, () => setDialog({ kind: "new-folder" })),
+    C("newFile", "New empty file…", FilePlus, undefined, canWrite && real, () => setDialog({ kind: "new-file" })),
+    C("cut", "Cut", Scissors, ["Ctrl+X"], own, () => copy(true)),
+    C("copy", "Copy", Copy, ["Ctrl+C"], own, () => copy(false)),
+    C("paste", "Paste", ClipboardPaste, ["Ctrl+V"], canWrite, () => paste()),
+    C("rename", picked.length > 1 ? `Rename ${picked.length} items…` : "Rename…", TextCursorInput, ["F2"], arc ? !!one && canWrite : some, () => setDialog(one ? { kind: "rename", entry: one } : { kind: "batch-rename", paths })),
+    C("trash", arc ? "Delete from the archive…" : "Move to Trash", Trash2, ["Delete"], some && (!arc || canWrite), remove),
+    C("delete", "Delete for good…", X, ["Shift+Delete"], own, () => setDialog({ kind: "delete", paths })),
+    C("duplicate", "Duplicate", CopyPlus, ["Ctrl+Alt+D"], own, () => files.duplicate(paths).catch(warn)),
+    C("link", "Make a link", Link, undefined, own && canWrite, () => act(files.link(paths, loc))),
+    C("group", "Put in a new folder…", FolderInput, ["Ctrl+G"], own && canWrite, () => setDialog({ kind: "group", paths })),
+    C("copyPath", "Copy path", BetweenVerticalStart, ["Ctrl+Shift+C"], some || real, () => navigator.clipboard.writeText((some ? paths : [loc]).join("\n")).then(() => toast("Path copied.", { ms: 2000 }), warn)),
+    C("compress", "Compress…", Archive, undefined, own && real && canWrite, () => setDialog({ kind: "archive", paths })),
+    C("extract", arc ? (some ? "Extract the selection beside the archive" : "Extract beside the archive") : "Extract here", PackageOpen, undefined, arc ? true : archivesPicked, () => (arc ? unpack(arc.file, dirName(arc.file), picked.map((e) => parseArchive(e.path)!.inner)) : picked.forEach((e) => unpack(e.path, loc)))),
+    C("extractTo", "Extract to its own folder", PackageOpen, undefined, archivesPicked, () => picked.forEach((e) => unpack(e.path, loc, [], true))),
+    C("convert", "Convert…", ArrowRightLeft, undefined, own && picked.every((e) => e.kind === "file"), () => setDialog({ kind: "convert", paths })),
+    C("mount", "Mount disk image", Disc, undefined, !!one && own && /\.(iso|img)$/i.test(one.name), () => act(api.imageMount(one!.path).then(go), `Mounted “${one?.name}” (read-only).`)),
+    C("copyOther", "Copy to the other pane", ArrowLeftRight, ["Shift+F5"], some && toOther, () => putInto(paths, other!, true).catch(warn)),
+    C("moveOther", "Move to the other pane", ArrowLeftRight, ["Shift+F6"], own && toOther, () => putInto(paths, other!, false).catch(warn)),
+    C("compare", compared ? "Stop comparing the panes" : "Compare the two panes", GitCompare, ["Shift+F2"], real && toOther, () => onCompare(compared ? null : { contents: false, deep: false })),
+    C("compareAll", "Compare the panes with contents and subfolders", GitCompare, undefined, real && toOther, () => onCompare({ contents: true, deep: true })),
+    C("diff", "Compare the two files", GitCompare, undefined, own && picked.length === 2 && picked.every((e) => e.kind === "file"), () => setDialog({ kind: "diff", a: paths[0], b: paths[1] })),
+    C("shelf", "Put on the shelf", Inbox, ["Ctrl+Shift+S"], own, () => addToShelf(paths)),
+    C("send", "Send to a nearby device…", Send, undefined, own, () => onSend(paths)),
+    C("sandbox", "Open in a sandbox", ShieldCheck, undefined, own, () => navigate("terminal", { sandbox: paths.join("\n") })),
+    C("terminal", "Open a terminal here", SquareTerminal, ["Ctrl+`"], real, terminal),
+    C("rules", "Folder rules…", FolderTree, undefined, true, () => onRules(real ? loc : (home ?? "/"))),
+    C("pin", pins.includes(pin) ? "Unpin from the sidebar" : "Pin to the sidebar", Pin, undefined, isReal(pin), () => set("filesPinned", pins.includes(pin) ? pins.filter((p) => p !== pin) : [...pins, pin]).catch(warn)),
+    C("all", "Select all", CheckCheck, ["Ctrl+A"], entries.length > 0, () => setSelected(new Set(entries.map((e) => e.path)))),
+    C("invert", "Invert the selection", CheckCheck, ["Ctrl+Shift+I"], entries.length > 0, () => setSelected(new Set(entries.filter((e) => !selected.has(e.path)).map((e) => e.path)))),
+    C("undo", undo.undo ? `Undo: ${undo.undo}` : "Undo", Undo2, ["Ctrl+Z"], !!undo.undo, () => runUndo(false)),
+    C("redo", undo.redo ? `Redo: ${undo.redo}` : "Redo", Redo2, ["Ctrl+Y", "Ctrl+Shift+Z"], !!undo.redo, () => runUndo(true)),
+    C("hidden", showHidden ? "Hide hidden files" : "Show hidden files", Eye, ["Ctrl+H"], true, () => set("filesShowHidden", !showHidden).catch(warn)),
+    C("preview", settings.filesPreview ? "Hide the preview" : "Show the preview and details", PanelRight, ["Alt+P", "Alt+Enter"], loc !== HOME, () => set("filesPreview", !settings.filesPreview).catch(warn)),
+    C("search", "Search", Search, ["Ctrl+F"], loc !== HOME, () => (setEditing(false), setSearch((s) => s ?? { text: "", deep: false }))),
+    C("path", "Type a path", TextCursorInput, ["Ctrl+L"], true, () => (setSearch(null), setEditing(true))),
+    C("refresh", "Refresh", RefreshCw, ["F5"], true, () => load(true)),
+    C("back", "Back", Undo2, ["Alt+ArrowLeft"], back.length > 0, goBack),
+    C("forward", "Forward", Redo2, ["Alt+ArrowRight"], forward.length > 0, goForward),
+    C("up", "Up", FolderOpen, ["Alt+ArrowUp", "Backspace"], !!up, goUp),
+    ...VIEWS.map((v, i) => C(`view-${v.id}`, `View: ${v.label}`, v.icon, [`Ctrl+Shift+${i + 1}`], loc !== HOME, () => setView(v.id))),
+  ];
+  const cmd = (id: string) => commands.find((c) => c.id === id)!;
+  if (focused) handle.current = { commands, go, selected: arc ? [] : paths };
+
+  // What a finished job made in this folder is selected.
+  const at = useRef(loc);
+  at.current = loc;
+  useEffect(() => {
+    if (!focused) return;
+    const cb = (j: { phase: string; result: string[] }) => {
+      const here = j.phase === "done" ? j.result.filter((p) => dirName(p) === at.current) : [];
+      if (here.length) setSelected(new Set(here));
+    };
+    jobEnded.add(cb);
+    return () => void jobEnded.delete(cb);
+  }, [focused]);
+
+  /* ---------------------------------------------------- mouse and keys */
+  const nodes = () => [...(listRef.current?.querySelectorAll<HTMLElement>("[data-path]") ?? [])];
+  const range = (from: string, to: string) => {
+    const order = nodes().map((n) => n.dataset.path!);
+    const [a, b] = [order.indexOf(from), order.indexOf(to)];
+    return a < 0 || b < 0 ? [to] : order.slice(Math.min(a, b), Math.max(a, b) + 1);
+  };
+  const click = (ev: RMouseEvent, e: FileEntry) => {
+    if (settings.filesSingleClick && !ev.ctrlKey && !ev.shiftKey) return void open(e);
+    const next = new Set(ev.ctrlKey ? selected : NONE);
+    if (ev.shiftKey && anchor.current) range(anchor.current, e.path).forEach((p) => next.add(p));
+    else if (ev.ctrlKey && selected.has(e.path)) next.delete(e.path);
+    else next.add(e.path);
+    if (!ev.shiftKey) anchor.current = e.path;
+    cursor.current = e.path;
     setSelected(next);
   };
-
-  // Drag and drop: drag items onto a folder (or the other pane) to move; hold Ctrl to copy.
-  const dragStart = (ev: DragEvent, entry: FileEntry) => {
-    const paths = selected.has(entry.path) ? [...selected] : [entry.path];
-    if (!selected.has(entry.path)) setSelected(new Set([entry.path]));
-    ev.dataTransfer.setData(DRAG_TYPE, JSON.stringify(paths));
-    ev.dataTransfer.effectAllowed = "copyMove";
+  const moveTo = (node: HTMLElement | undefined, extend: boolean) => {
+    const p = node?.dataset.path;
+    if (!p) return;
+    if (extend && anchor.current) setSelected(new Set(range(anchor.current, p)));
+    else {
+      anchor.current = p;
+      setSelected(new Set([p]));
+    }
+    cursor.current = p;
+    node!.scrollIntoView({ block: "nearest" });
   };
-  const dragOver = (ev: DragEvent, dest: string) => {
-    if (!ev.dataTransfer.types.includes(DRAG_TYPE)) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    ev.dataTransfer.dropEffect = ev.ctrlKey ? "copy" : "move";
-    setDropTarget(dest);
+  const arrow = (key: string, extend: boolean) => {
+    const list = nodes();
+    const i = list.findIndex((n) => n.dataset.path === (cursor.current ?? paths[0]));
+    if (i < 0) return moveTo(list[0], false);
+    if (key === "Home") return moveTo(list[0], extend);
+    if (key === "End") return moveTo(list[list.length - 1], extend);
+    if (key === "ArrowLeft" || key === "ArrowRight") {
+      if (view === "columns") return key === "ArrowLeft" ? goUp() : one && isDirLike(one) ? void open(one) : undefined;
+      if (view === "list") return;
+      return moveTo(list[i + (key === "ArrowLeft" ? -1 : 1)], extend);
+    }
+    // The nearest item in the next row; one column makes that simply the next item.
+    const d = key === "ArrowUp" ? -1 : 1;
+    const from = list[i].getBoundingClientRect();
+    let row: number | null = null;
+    let best: HTMLElement | undefined;
+    let gap = Infinity;
+    for (let n = i + d; n >= 0 && n < list.length; n += d) {
+      const r = list[n].getBoundingClientRect();
+      if (Math.abs(r.top - from.top) < 4) continue;
+      if (row != null && Math.abs(r.top - row) > 4) break;
+      row = r.top;
+      if (Math.abs(r.left - from.left) < gap) [gap, best] = [Math.abs(r.left - from.left), list[n]];
+    }
+    moveTo(best, extend);
   };
-  const drop = (ev: DragEvent, dest: string) => {
-    const raw = ev.dataTransfer.getData(DRAG_TYPE);
-    setDropTarget(null);
-    if (!raw) return;
-    ev.preventDefault();
-    ev.stopPropagation();
-    const paths = (JSON.parse(raw) as string[]).filter((p) => p !== dest && !dest.startsWith(p + "/"));
-    if (paths.length) transfer(paths, dest, !ev.ctrlKey);
-  };
-
-  const entryMenu = (entry: FileEntry): MenuItem[] => {
-    const many = selected.has(entry.path) && selected.size > 1;
-    const paths = many ? [...selected] : [entry.path];
-    return [
-      { label: "Open", icon: FolderOpen, run: () => open(entry), hidden: many, shortcut: "Enter" },
-      { label: "Open with default app", icon: ExternalLink, run: () => run(() => api.open(entry.path)), hidden: many || isDirLike(entry) },
-      { label: "Rename…", icon: Pencil, run: () => setDialog({ kind: "rename", entry }), hidden: many, shortcut: "F2" },
-      { label: `Rename ${selected.size} items…`, icon: Pencil, run: () => setDialog({ kind: "batch-rename", paths }), hidden: !many || !listing?.writable, shortcut: "F2" },
-      { label: "Open in sandbox", icon: ShieldCheck, run: () => navigate("terminal", { sandbox: paths.join("\n") }) },
-      { label: "Mount disk image", icon: Disc, run: () => run(() => api.imageMount(entry.path).then((dir) => go(dir)), `Mounted “${entry.name}” (read-only).`), hidden: many || !/\.(iso|img)$/i.test(entry.name) },
-      { label: "Copy", icon: Copy, run: () => copy(false), shortcut: "Ctrl C" },
-      { label: "Cut", icon: Scissors, run: () => copy(true), shortcut: "Ctrl X" },
-      { label: "Paste into folder", icon: ClipboardPaste, run: () => clipboard && transfer(clipboard.paths, entry.path, clipboard.cut), hidden: !clipboard || !isDirLike(entry) || many },
-      { label: "Copy to other pane", icon: FolderInput, run: () => otherPanePath && transfer(paths, otherPanePath, false), hidden: !otherPanePath },
-      { label: "Move to other pane", icon: FolderInput, run: () => otherPanePath && transfer(paths, otherPanePath, true), hidden: !otherPanePath },
-      { separator: true },
-      { label: "Compress…", icon: Archive, run: () => setDialog({ kind: "archive", paths }), hidden: !listing?.writable },
-      { label: "Extract here", icon: PackageOpen, run: () => run(() => api.extract(entry.path), `Extracted “${entry.name}”.`), hidden: many || !ARCHIVE.test(entry.name) || !listing?.writable },
-      { label: "Quick look", icon: Eye, run: () => setLook(entries.indexOf(entry)), hidden: many || entry.kind !== "file", shortcut: "Space" },
-      { label: "Properties and preview", icon: Info, run: () => setShowProps(true), hidden: many },
-      { separator: true },
-      { label: many ? `Move ${selected.size} items to Trash` : "Move to Trash", icon: Trash2, run: askTrash, danger: true, shortcut: "Del" },
-    ];
-  };
-  const backgroundMenu = (): MenuItem[] => [
-    { label: "New folder…", icon: FolderPlus, run: () => setDialog({ kind: "new-folder" }), hidden: !listing?.writable },
-    { label: "New empty file…", icon: FilePlus, run: () => setDialog({ kind: "new-file" }), hidden: !listing?.writable },
-    { label: "Paste", icon: ClipboardPaste, run: paste, hidden: !clipboard || !listing?.writable, shortcut: "Ctrl V" },
-    { label: showHidden ? "Hide hidden files" : "Show hidden files", icon: showHidden ? EyeOff : Eye, run: () => set("filesShowHidden", !showHidden), shortcut: "Ctrl H" },
-    { label: "Refresh", icon: RefreshCw, run: () => load(path), shortcut: "F5" },
-  ];
-
-  const onKey = (e: React.KeyboardEvent) => {
-    if (dialog || (e.target as HTMLElement).tagName === "INPUT") return;
-    const one = selectedEntries.length === 1 ? selectedEntries[0] : null;
-    const k = e.key;
-    const ctrl = e.ctrlKey && !e.shiftKey;
-    if (k === " " && one && one.kind === "file") setLook(entries.indexOf(one));
-    else if (k === "Enter" && one) open(one);
-    else if (k === "Backspace" || (e.altKey && k === "ArrowUp")) goUp();
-    else if (e.altKey && k === "ArrowLeft") goBack();
-    else if (e.altKey && k === "ArrowRight") goForward();
-    else if (k === "Delete") askTrash();
-    else if (k === "F2" && one) setDialog({ kind: "rename", entry: one });
-    else if (k === "F2" && selectedEntries.length > 1 && listing?.writable) setDialog({ kind: "batch-rename", paths: selectedEntries.map((x) => x.path) });
-    else if (k === "F5") load(path);
-    else if (ctrl && k.toLowerCase() === "a") setSelected(new Set(entries.map((x) => x.path)));
-    else if (ctrl && k.toLowerCase() === "c") copy(false);
-    else if (ctrl && k.toLowerCase() === "x") copy(true);
-    else if (ctrl && k.toLowerCase() === "v") paste();
-    else if (ctrl && k.toLowerCase() === "h") set("filesShowHidden", !showHidden);
-    else if (k === "Escape") setSelected(new Set());
-    else if (k === "ArrowDown" || k === "ArrowUp") {
-      const i = entries.findIndex((x) => x.path === (anchor ?? ""));
-      const next = entries[Math.max(0, Math.min(entries.length - 1, i + (k === "ArrowDown" ? 1 : -1)))];
-      if (next) {
-        setSelected(new Set([next.path]));
-        setAnchor(next.path);
-        listRef.current?.querySelector(`[data-path="${CSS.escape(next.path)}"]`)?.scrollIntoView({ block: "nearest" });
-      }
+  const typed = useRef({ text: "", at: 0 });
+  const onKey = (e: KeyboardEvent) => {
+    if (!keysFree(e) || look != null) return;
+    const onButton = !!(e.target as HTMLElement).closest?.("button, a");
+    if (onButton && (e.key === "Enter" || e.key === " ")) return;
+    const c = commands.find((x) => x.enabled && x.keys?.some((k) => pressed(e, k)));
+    if (c) {
+      e.preventDefault();
+      return c.run();
+    }
+    if (loc === HOME || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (/^Arrow|^Home$|^End$/.test(e.key)) arrow(e.key, e.shiftKey);
+    else if (e.key === "Escape") {
+      if (compared) onCompare(null);
+      setSelected(NONE);
+      setSearch(null);
+    } else if (e.key.length === 1 && e.key !== " ") {
+      // Typing goes to the next item whose name begins like that.
+      const t = typed.current;
+      t.text = e.timeStamp - t.at > 900 ? e.key : t.text + e.key;
+      t.at = e.timeStamp;
+      const q = t.text.toLowerCase();
+      moveTo(nodes().find((n) => baseName(n.dataset.path!).toLowerCase().startsWith(q)), false);
     } else return;
     e.preventDefault();
   };
+  const keyRef = useRef(onKey);
+  keyRef.current = onKey;
+  useEffect(() => {
+    if (!focused || !active) return;
+    const cb = (e: KeyboardEvent) => keyRef.current(e);
+    window.addEventListener("keydown", cb);
+    return () => window.removeEventListener("keydown", cb);
+  }, [focused, active]);
 
-  const { env } = useEnvironment();
-  const crumbs = listing ? listing.path.split("/").filter(Boolean) : [];
-  const home = env?.home ?? null;
-  const homeDepth = home ? home.split("/").filter(Boolean).length : 0;
-  const underHome = !!home && !!listing && (listing.path === home || listing.path.startsWith(`${home}/`));
-  const SortHead = ({ k, label, className }: { k: SortKey; label: string; className?: string }) => (
+  const dragOver = (ev: DragEvent, dest: string) => {
+    if (!canDrop(ev)) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    ev.dataTransfer.dropEffect = ev.ctrlKey ? "copy" : "move";
+    if (dropTarget !== dest) setDropTarget(dest);
+  };
+  const drop = (ev: DragEvent, dest: string) => {
+    setDropTarget(null);
+    dropFiles(ev, dest);
+  };
+
+  // A drag that starts on empty space draws a box; what it touches is selected.
+  const isBack = (t: EventTarget, el: HTMLElement) => t === el || !!(t as HTMLElement).dataset?.bg;
+  const drawBox = (ev: RMouseEvent<HTMLDivElement>) => {
+    const el = ev.currentTarget;
+    if (ev.button !== 0 || !isBack(ev.target, el) || loc === HOME) return;
+    const r = el.getBoundingClientRect();
+    if (ev.clientX - r.left > el.clientWidth) return; // the scroll bar
+    ev.preventDefault();
+    el.focus({ preventScroll: true });
+    const base = ev.ctrlKey ? selected : NONE;
+    setSelected(base);
+    const [sx, sy] = [ev.clientX - r.left + el.scrollLeft, ev.clientY - r.top + el.scrollTop];
+    const move = (m: MouseEvent) => {
+      const [x, y] = [m.clientX - r.left + el.scrollLeft, m.clientY - r.top + el.scrollTop];
+      if (m.clientY > r.bottom - 24) el.scrollTop += 12;
+      else if (m.clientY < r.top + 24) el.scrollTop -= 12;
+      const b = { x: Math.min(x, sx), y: Math.min(y, sy), w: Math.abs(x - sx), h: Math.abs(y - sy) };
+      setBox(b);
+      const hit = nodes().filter((n) => {
+        const q = n.getBoundingClientRect();
+        const [nx, ny] = [q.left - r.left + el.scrollLeft, q.top - r.top + el.scrollTop];
+        return nx < b.x + b.w && nx + q.width > b.x && ny < b.y + b.h && ny + q.height > b.y;
+      });
+      setSelected(new Set([...base, ...hit.map((n) => n.dataset.path!)]));
+    };
+    const end = () => {
+      setBox(null);
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+    };
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+  };
+
+  /* -------------------------------------------------------------- menus */
+  const item = (id: string, over: Partial<Exclude<MenuItem, { separator: true }>> = {}): MenuItem => {
+    const c = cmd(id);
+    return { label: c.label, icon: c.icon, run: c.run, disabled: !c.enabled, shortcut: c.keys?.[0].replace(/\+/g, " ").replace("Arrow", "").replace("Delete", "Del"), ...over };
+  };
+  /** Only when it can be used. */
+  const maybe = (id: string, over: Partial<Exclude<MenuItem, { separator: true }>> = {}) => item(id, { hidden: !cmd(id).enabled, ...over });
+  const line: MenuItem = { separator: true };
+  const tagMenu: MenuItem[] = TAGS.map((t) => ({ label: capital(t), dot: TAG_COLOR[t], checked: some && paths.every((p) => tags[p]?.includes(t)), run: () => toggleTag(paths, t).catch(warn) }));
+  const sortMenu: MenuItem[] = [
+    ...SORTS.map((s): MenuItem => ({ label: s.label, checked: settings.filesSort[0]?.key === s.key, run: () => set("filesSort", [{ key: s.key, dir: settings.filesSort[0]?.dir ?? 1 }]).catch(warn) })),
+    line,
+    ...([1, -1] as const).map((d): MenuItem => ({ label: d === 1 ? "Ascending" : "Descending", checked: (settings.filesSort[0]?.dir ?? 1) === d, run: () => set("filesSort", settings.filesSort.map((s, i) => (i ? s : { ...s, dir: d }))).catch(warn) })),
+    line,
+    { label: "Group by", icon: Rows3, sub: GROUPS.map((g) => ({ label: g.label, checked: settings.filesGroup === g.id, run: () => set("filesGroup", g.id).catch(warn) })) },
+  ];
+  const viewMenu: MenuItem[] = [
+    ...VIEWS.map((v, i): MenuItem => ({ label: v.label, icon: v.icon, checked: view === v.id, shortcut: `Ctrl Shift ${i + 1}`, run: () => setView(v.id) })),
+    line,
+    { label: "Use this view for every folder", run: () => set("filesView", view).then(() => set("filesFolderViews", {})).catch(warn) },
+  ];
+  const filterMenu: MenuItem[] = [...KINDS.map((k): MenuItem => ({ label: k.label, checked: kind === k.id, run: () => setKind(k.id) })), line, item("hidden")];
+  const newMenu: MenuItem[] = [item("newFolder"), item("newFile")];
+  const toolMenu: MenuItem[] = [item("compress"), item("extract"), maybe("extractTo"), item("convert"), item("diff"), line, item("link"), item("group"), item("duplicate"), line, item("terminal"), item("sandbox"), maybe("mount"), line, item("rules")];
+  const moreMenu: MenuItem[] = [item("undo"), item("redo"), line, item("all"), item("invert"), item("copyPath"), line, item("shelf"), item("pin"), maybe("copyOther"), maybe("moveOther"), maybe("compare"), maybe("compareAll"), line, item("hidden"), item("delete", { danger: true })];
+
+  const entryMenu = (e: FileEntry): MenuItem[] => [
+    maybe("open"),
+    maybe("openTab"),
+    maybe("openWith"),
+    maybe("look"),
+    ...(deep || loc.startsWith("tag:") ? [{ label: "Show in its folder", icon: FolderOpen, run: () => (go(dirName(e.path)), setSelected(new Set([e.path]))) } as MenuItem] : []),
+    line,
+    maybe("cut"),
+    maybe("copy"),
+    { label: "Paste into the folder", icon: ClipboardPaste, run: () => paste(e.path), hidden: !one || !isDirLike(e) || !!arc },
+    maybe("duplicate"),
+    maybe("copyPath"),
+    maybe("copyOther"),
+    maybe("moveOther"),
+    line,
+    maybe("rename"),
+    { label: "Tags", icon: TagIcon, sub: tagMenu, hidden: !!arc },
+    { label: "More", icon: Wrench, sub: [maybe("link"), maybe("group"), maybe("shelf"), maybe("send"), maybe("sandbox"), maybe("diff"), maybe("pin", { hidden: !one || !isDirLike(e) })], hidden: !!arc },
+    line,
+    maybe("compress"),
+    maybe("extract"),
+    maybe("extractTo"),
+    maybe("convert"),
+    maybe("mount"),
+    line,
+    maybe("trash", { danger: true }),
+    { label: "Details", icon: PanelRight, run: cmd("preview").run, hidden: settings.filesPreview || !!arc },
+  ];
+  const backMenu: MenuItem[] = [maybe("newFolder"), maybe("newFile"), line, maybe("paste"), maybe("undo"), line, { label: "View", icon: LayoutGrid, sub: viewMenu }, { label: "Sort", icon: ArrowUpDown, sub: sortMenu }, item("hidden"), line, maybe("extract", { hidden: !arc }), maybe("terminal"), maybe("rules", { hidden: !real }), maybe("pin", { hidden: !real }), item("refresh")];
+
+  const itemProps = (e: FileEntry) =>
+    ({
+      "data-path": e.path,
+      draggable: true,
+      onDragStart: (ev: DragEvent) => {
+        const list = selected.has(e.path) ? paths : [e.path];
+        if (!selected.has(e.path)) setSelected(new Set([e.path]));
+        dragData(ev, list);
+      },
+      onDragOver: isDirLike(e) ? (ev: DragEvent) => dragOver(ev, e.path) : undefined,
+      onDragLeave: () => setDropTarget(null),
+      onDrop: isDirLike(e) ? (ev: DragEvent) => drop(ev, e.path) : undefined,
+      onClick: (ev: RMouseEvent) => click(ev, e),
+      onDoubleClick: () => !settings.filesSingleClick && open(e),
+      onMouseDown: (ev: RMouseEvent) => ev.button === 1 && ev.preventDefault(),
+      onAuxClick: (ev: RMouseEvent) => {
+        // The middle button: a folder in a new tab, a file to another format.
+        if (ev.button !== 1) return;
+        if (isDirLike(e)) onOpenTab(e.path);
+        else if (isReal(e.path)) setDialog({ kind: "convert", paths: [e.path] });
+      },
+      onContextMenu: (ev: RMouseEvent) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        if (!selected.has(e.path)) setSelected(new Set([e.path]));
+        anchor.current = cursor.current = e.path;
+        setMenuAt({ x: ev.clientX, y: ev.clientY, path: e.path });
+      },
+    }) as HTMLAttributes<HTMLElement> & { draggable: boolean };
+  // The menu for an item is built after the click has selected it.
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number; path: string } | null>(null);
+  const menuEntry = menuAt && entries.find((e) => e.path === menuAt.path);
+
+  // Plain functions, not components: a component made in here would be new on every render, and a
+  // button replaced between press and release never gets its click.
+  const dropDown = (items: MenuItem[], label: string, Icon: LucideIcon, children?: ReactNode) => (
     <button
       type="button"
-      onClick={() => setSort((s) => ({ key: k, dir: s.key === k ? (-s.dir as 1 | -1) : 1 }))}
-      className={cx("flex items-center gap-1 hover:text-fg", className)}
-      aria-sort={sort.key === k ? (sort.dir === 1 ? "ascending" : "descending") : undefined}
+      title={label}
+      aria-label={label}
+      aria-haspopup="menu"
+      onMouseDown={(e) => menu && e.stopPropagation()}
+      onClick={(e) => {
+        const r = e.currentTarget.getBoundingClientRect();
+        setMenu(menu ? null : { x: r.left, y: r.bottom + 4, items });
+      }}
+      className="flex h-8 shrink-0 items-center gap-1.5 rounded-md px-2 text-fg-2 hover:bg-hover hover:text-fg [&>svg]:size-4"
     >
-      {label}
-      {sort.key === k && <span aria-hidden>{sort.dir === 1 ? "↑" : "↓"}</span>}
+      <Icon />
+      {children}
+      <ChevronDown className="size-3! text-fg-3" />
     </button>
   );
-
-  const rowProps = (e: FileEntry) => ({
-    "data-path": e.path,
-    draggable: true,
-    onDragStart: (ev: DragEvent) => dragStart(ev, e),
-    onDragOver: isDirLike(e) ? (ev: DragEvent) => dragOver(ev, e.path) : undefined,
-    onDragLeave: () => setDropTarget(null),
-    onDrop: isDirLike(e) ? (ev: DragEvent) => drop(ev, e.path) : undefined,
-    onClick: (ev: RMouseEvent) => click(ev, e),
-    onDoubleClick: () => open(e),
-    onContextMenu: (ev: RMouseEvent) => {
-      ev.preventDefault();
-      ev.stopPropagation();
-      if (!selected.has(e.path)) setSelected(new Set([e.path]));
-      setAnchor(e.path);
-      setMenu({ x: ev.clientX, y: ev.clientY, items: entryMenu(e) });
-    },
-  });
+  const button = (which: string, on?: boolean) => {
+    const c = cmd(which);
+    return (
+      <Tool label={c.keys ? `${c.label} (${c.keys[0].replace(/\+/g, " ")})` : c.label} onClick={c.run} disabled={!c.enabled} pressed={on}>
+        <c.icon />
+      </Tool>
+    );
+  };
+  const kindLabel = KINDS.find((k) => k.id === kind)!.label;
+  const rule = <span className="mx-1.5 h-5 w-px shrink-0 bg-line" aria-hidden />;
+  const isFolderPage = loc !== HOME;
+  const total = deep ? found!.entries.length : (shown?.entries.length ?? 0);
+  const shownHere = shown?.at === loc;
+  const diff = compared && compared[side] === loc ? compared.result : null;
 
   return (
-    <div className={cx("flex min-w-0 flex-1 flex-col", focused ? "" : "opacity-90")} onKeyDown={onKey} onMouseDownCapture={onFocus}>
-      {/* Toolbar */}
-      <div className={cx("flex h-12 shrink-0 items-center gap-1 border-b px-3", focused ? "border-line" : "border-line-soft")}>
-        <Tool label="Back (Alt ←)" onClick={goBack} disabled={!back.length}>
-          <ArrowLeft />
-        </Tool>
-        <Tool label="Forward (Alt →)" onClick={goForward} disabled={!forward.length}>
-          <ArrowRight />
-        </Tool>
-        <Tool label="Up (Backspace)" onClick={goUp} disabled={!listing?.parent}>
-          <ArrowUp />
-        </Tool>
-        <nav className="ml-2 flex min-w-0 flex-1 items-center overflow-hidden" aria-label="Path">
-          {/* Inside your home the path starts at Home, not at /home/you. */}
-          {underHome ? (
-            <button type="button" onClick={() => go(home!)} title={home!} className={cx("flex shrink-0 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-hover", crumbs.length === homeDepth ? "font-medium text-fg" : "text-fg-2 hover:text-fg")}>
-              <HomeIcon className="size-3.5" /> Home
-            </button>
-          ) : (
-            <button type="button" onClick={() => go("/")} title="The whole computer (/)" className="shrink-0 rounded px-1.5 py-1 text-fg-2 hover:bg-hover hover:text-fg">
-              Computer
-            </button>
-          )}
-          {crumbs.map((c, i) => {
-            if (underHome && i < homeDepth) return null;
-            const target = "/" + crumbs.slice(0, i + 1).join("/");
-            const last = i === crumbs.length - 1;
-            return (
-              <span key={target} className={cx("flex min-w-0 items-center", !last && "shrink")}>
-                <ChevronRight className="size-3.5 shrink-0 text-fg-3" />
-                <button
-                  type="button"
-                  onClick={() => go(target)}
-                  onDragOver={(ev) => dragOver(ev, target)}
-                  onDrop={(ev) => drop(ev, target)}
-                  className={cx("truncate rounded px-1.5 py-1 hover:bg-hover", last ? "font-medium text-fg" : "text-fg-2 hover:text-fg", dropTarget === target && "bg-accent/14")}
-                >
-                  {c}
-                </button>
-              </span>
-            );
-          })}
-        </nav>
-        <SearchField value={filter} onChange={setFilter} placeholder="Filter this folder" size="sm" hotkey={focused} className="w-48" />
-        <Tool label={showHidden ? "Hide hidden files (Ctrl H)" : "Show hidden files (Ctrl H)"} pressed={showHidden} onClick={() => set("filesShowHidden", !showHidden)}>
-          {showHidden ? <Eye /> : <EyeOff />}
-        </Tool>
-        <Tool label={view === "list" ? "Grid view" : "List view"} onClick={() => set("filesView", view === "list" ? "grid" : "list")}>
-          {view === "list" ? <LayoutGrid /> : <List />}
-        </Tool>
-        <Tool label="New folder" onClick={() => setDialog({ kind: "new-folder" })} disabled={!listing?.writable}>
-          <FolderPlus />
-        </Tool>
-        <Tool label="Properties and preview" pressed={showProps} onClick={() => setShowProps((s) => !s)}>
-          <Info />
-        </Tool>
-        {trailing && <span className="mx-1 h-5 w-px bg-line" aria-hidden />}
-        {trailing}
-      </div>
+    <div className={cx("@container flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border bg-bg", focused && other != null ? "border-line-strong" : "border-line")} onMouseDownCapture={onFocus} role="group" aria-label={locationName(loc)}>
+      {focused &&
+        bar &&
+        createPortal(
+          <AddressBar
+            location={loc}
+            home={home}
+            canBack={back.length > 0}
+            canForward={forward.length > 0}
+            canUp={!!up}
+            onBack={goBack}
+            onForward={goForward}
+            onUp={goUp}
+            onRefresh={() => load(true)}
+            onGo={goTyped}
+            onTerminal={terminal}
+            editing={editing}
+            setEditing={setEditing}
+            search={search}
+            setSearch={setSearch}
+            searching={searching}
+            dropTarget={dropTarget}
+            dragOver={dragOver}
+            drop={drop}
+          />,
+          bar,
+        )}
 
-      {error && (
-        <div className="flex items-center gap-2 border-b border-bad/30 bg-bad/8 px-3 py-2 text-fg" role="alert">
-          <span className="flex-1">{error}</span>
-          <button type="button" aria-label="Dismiss" onClick={() => setError(null)} className="text-fg-3 hover:text-fg">
-            <X className="size-4" />
-          </button>
+      {isFolderPage && (
+        <div className="flex h-11 shrink-0 items-center gap-0.5 overflow-x-auto overflow-y-hidden border-b border-line px-2 [&::-webkit-scrollbar]:hidden" role="toolbar" aria-label="Commands">
+          {dropDown(newMenu, "New", CirclePlus, <span className="text-fg">New</span>)}
+          {rule}
+          <span className="@max-lg:hidden">{button("cut")}</span>
+          {button("copy")}
+          {button("paste")}
+          <span className="@max-xl:hidden">{button("rename")}</span>
+          <span className="@max-2xl:hidden">{button("send")}</span>
+          {button("trash")}
+          {dropDown(toolMenu, "Tools", Wrench)}
+          {dropDown(moreMenu, "More", Ellipsis)}
+          <span className="flex-1" />
+          {dropDown(filterMenu, `Filter: ${kindLabel}`, ListFilter, kind !== "all" && <span className="text-meta text-accent">{kindLabel}</span>)}
+          {dropDown(sortMenu, "Sort and group", ArrowUpDown)}
+          {dropDown(viewMenu, "View", VIEWS.find((v) => v.id === view)!.icon)}
+          {rule}
+          {button("preview", settings.filesPreview)}
         </div>
       )}
 
       <div className="flex min-h-0 flex-1">
-        <div
-          ref={listRef}
-          tabIndex={0}
-          className={cx("min-w-0 flex-1 overflow-auto focus-visible:outline-none", dropTarget === listing?.path && "bg-accent/5")}
-          onClick={(e) => e.target === e.currentTarget && setSelected(new Set())}
-          onDragOver={(ev) => listing && dragOver(ev, listing.path)}
-          onDrop={(ev) => listing && drop(ev, listing.path)}
-          onContextMenu={(e) => {
-            e.preventDefault();
-            if (e.target === e.currentTarget || (e.target as HTMLElement).dataset.bg) setSelected(new Set());
-            setMenu({ x: e.clientX, y: e.clientY, items: backgroundMenu() });
-          }}
-        >
-          {!listing && loading && (
-            <div className="px-4">
-              <Skeleton count={14} />
-            </div>
-          )}
-          {view === "list" ? (
-            <table className="num w-full border-separate border-spacing-0">
-              <thead className="sticky top-0 z-10 bg-bg text-meta text-fg-3">
-                <tr>
-                  <th className="border-b border-line py-1.5 pl-4 text-left font-normal">
-                    <SortHead k="name" label="Name" />
-                  </th>
-                  <th className="w-24 border-b border-line pr-4 font-normal">
-                    <SortHead k="size" label="Size" className="ml-auto" />
-                  </th>
-                  <th className="w-40 border-b border-line text-left font-normal">
-                    <SortHead k="modified" label="Modified" />
-                  </th>
-                  <th className="w-36 border-b border-line text-left font-normal">
-                    <SortHead k="type" label="Type" />
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {entries.map((e) => {
-                  const Icon = iconFor(e);
-                  const sel = selected.has(e.path);
-                  const cut = clipboard?.cut && clipboard.paths.includes(e.path);
-                  return (
-                    <tr
-                      key={e.path}
-                      {...rowProps(e)}
-                      className={cx("cursor-default", dropTarget === e.path ? "bg-accent/24" : sel ? "bg-accent/14" : "hover:bg-hover", (e.hidden || cut) && "opacity-60")}
-                    >
-                      <td className="py-1.5 pl-4">
-                        <span className="flex min-w-0 items-center gap-2.5">
-                          <Icon className={cx("size-4 shrink-0", isDirLike(e) ? "text-accent" : "text-fg-3")} />
-                          <span className="truncate">{e.name}</span>
-                          {!e.readable && <span className="shrink-0 text-meta text-fg-3">no access</span>}
-                        </span>
-                      </td>
-                      <td className="pr-4 text-right text-fg-2">{isDirLike(e) ? "" : bytes(e.size)}</td>
-                      <td className="text-fg-3">{fmtDate(e.modified)}</td>
-                      {/* Folders already say so with their icon; the type only helps for files. */}
-                      <td className="truncate pr-4 text-fg-3">{isDirLike(e) ? "" : typeLabel(e)}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          ) : (
-            <ul className="grid gap-1 p-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(120px, 1fr))" }} data-bg="1">
-              {entries.map((e) => {
-                const Icon = iconFor(e);
-                const sel = selected.has(e.path);
-                return (
-                  <li
-                    key={e.path}
-                    title={e.name}
-                    {...rowProps(e)}
-                    className={cx("flex cursor-default flex-col items-center gap-1.5 rounded-md p-2 text-center", dropTarget === e.path ? "bg-accent/24" : sel ? "bg-accent/14" : "hover:bg-hover", e.hidden && "opacity-60")}
-                  >
-                    {isDirLike(e) ? <FolderThumb entry={e} /> : <Thumbnail entry={e} fallback={<Icon className="size-8 text-fg-3" strokeWidth={1.5} />} />}
-                    <span className="line-clamp-2 w-full text-meta break-all">{e.name}</span>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {listing && listing.entries.length > 0 && !entries.length && (
-            <div className="px-4">
-              <NoMatches query={filter} noun="items here" onClear={() => setFilter("")} />
-            </div>
-          )}
-          {listing && !listing.entries.length && !loading && (
-            <p className="px-4 py-6 text-fg-3" data-bg="1">
-              {listing.hiddenCount ? `Only hidden files here (${listing.hiddenCount}). Press Ctrl H to show them.` : "This folder is empty."}
-            </p>
-          )}
-        </div>
-        {showProps && <PropertiesPanel entry={selectedEntries.length === 1 ? selectedEntries[0] : null} folder={listing?.path ?? null} onClose={() => setShowProps(false)} />}
+        {loc === HOME ? (
+          <div className="min-w-0 flex-1">
+            <HomePage places={places} onGo={go} />
+          </div>
+        ) : (
+          <div
+            ref={listRef}
+            tabIndex={0}
+            className={cx("relative min-w-0 flex-1 overflow-auto focus-visible:outline-none", dropTarget === loc && "bg-accent/5")}
+            onMouseDown={drawBox}
+            onDragOver={(ev) => dragOver(ev, loc)}
+            onDragLeave={(ev) => ev.target === ev.currentTarget && setDropTarget(null)}
+            onDrop={(ev) => drop(ev, loc)}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              setSelected(NONE);
+              setMenu({ x: e.clientX, y: e.clientY, items: backMenu });
+            }}
+          >
+            {!shown && loading && (
+              <div className="px-4">
+                <Skeleton count={14} />
+              </div>
+            )}
+            {error && (
+              <div className="p-6" role="alert">
+                <p className="mb-3">{error}</p>
+                {up && (
+                  <button type="button" className="text-accent hover:underline" onClick={goUp}>
+                    Go up
+                  </button>
+                )}
+              </div>
+            )}
+            {entries.length > 0 && (
+              <Items
+                view={view}
+                location={loc}
+                entries={entries}
+                groups={groups}
+                selected={selected}
+                cut={cut}
+                dropTarget={dropTarget}
+                tags={tags}
+                git={git && !deep ? git.states : null}
+                diff={diff}
+                side={side}
+                sizes={sizes}
+                counting={counting}
+                showFolder={deep || loc.startsWith("tag:")}
+                fullDates={settings.filesFullDates}
+                sort={settings.filesSort}
+                showHidden={showHidden}
+                onSort={(k, add) => set("filesSort", nextSort(settings.filesSort, k, add)).catch(warn)}
+                onCount={(e) => countSize(e.path, e.modified).catch(warn)}
+                onGo={go}
+                itemProps={itemProps}
+              />
+            )}
+            {!entries.length && !error && shownHere && !loading && !searching && (
+              <p className="px-6 py-6 text-fg-3" data-bg="1">
+                {search?.text.trim() || kind !== "all"
+                  ? `Nothing here fits${search?.text.trim() ? ` “${search.text.trim()}”` : " the filter"}.${real && search?.text.trim() && !search.deep ? " Press Enter to search the subfolders." : ""}`
+                  : loc.startsWith("tag:")
+                    ? "Nothing has this tag yet. Right-click a file and pick Tags."
+                    : shown?.hidden
+                      ? `Only hidden files here (${shown.hidden}). Press Ctrl H to show them.`
+                      : "This folder is empty."}
+              </p>
+            )}
+            {box && <div className="pointer-events-none absolute z-20 rounded-sm border border-accent bg-accent/15" style={{ left: box.x, top: box.y, width: box.w, height: box.h }} />}
+          </div>
+        )}
+        {settings.filesPreview && isFolderPage && !arc && <PropertiesPanel entry={one} folder={real ? loc : null} onClose={cmd("preview").run} />}
       </div>
 
-      {/* Status bar */}
-      <div className="num flex h-8 shrink-0 items-center gap-3 border-t border-line px-4 text-meta text-fg-3">
-        <span>
-          {filter.trim() && listing ? `${entries.length} of ${listing.entries.length}` : entries.length} {entries.length === 1 && !filter.trim() ? "item" : "items"}
-          {selected.size > 0 && ` · ${selected.size} selected`}
-          {selectedEntries.length > 0 && selectedEntries.every((e) => e.kind === "file") && ` (${bytes(selectedEntries.reduce((s, e) => s + e.size, 0))})`}
-        </span>
-        {listing && !showHidden && listing.hiddenCount > 0 && <span>{listing.hiddenCount} hidden</span>}
-        {listing && !listing.writable && <span>Read-only folder</span>}
-        {loading && <span>Loading…</span>}
-        {notice && <span className="ml-auto truncate text-fg-2">{notice}</span>}
-      </div>
+      {isFolderPage && (
+        <div className="num flex h-8 shrink-0 items-center gap-3 border-t border-line px-4 text-meta whitespace-nowrap text-fg-3">
+          <span>
+            {entries.length !== total ? `${entries.length} of ${total}` : total} {total === 1 ? "item" : "items"}
+            {some && ` · ${picked.length} selected`}
+            {some && picked.every((e) => e.kind === "file") && ` (${bytes(picked.reduce((s, e) => s + e.size, 0))})`}
+          </span>
+          {deep && found?.truncated && <span>The first results only</span>}
+          {!deep && shownHere && !showHidden && !!shown?.hidden && <span>{shown.hidden} hidden</span>}
+          {real && shownHere && !error && !shown?.writable && <span>Read-only folder</span>}
+          {shown?.note && <span>{shown.note}</span>}
+          {diff && <span>{Object.keys(diff).length ? `${Object.keys(diff).length} differences` : "Both panes hold the same"}</span>}
+          <span className="ml-auto flex min-w-0 items-center gap-3">
+            {focused && <JobStrip />}
+            {git && (
+              <span className="flex min-w-0 items-center gap-1.5" title={git.root}>
+                <GitBranch className="size-3.5 shrink-0" />
+                <span className="truncate">{git.branch}</span>
+                {git.ahead > 0 && <span>↑{git.ahead}</span>}
+                {git.behind > 0 && <span>↓{git.behind}</span>}
+              </span>
+            )}
+          </span>
+        </div>
+      )}
 
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}
+      {menuAt && menuEntry && <ContextMenu x={menuAt.x} y={menuAt.y} items={entryMenu(menuEntry)} onClose={() => setMenuAt(null)} />}
       {look != null && <QuickLook entries={entries} start={look} onClose={() => setLook(null)} />}
 
-      {dialog?.kind === "new-folder" && listing && (
+      {dialog?.kind === "new-folder" && (
         <PromptDialog
           title="New folder"
           label="Name"
@@ -528,12 +881,14 @@ export function Pane({
           confirm="Create"
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
-            await api.createFolder(listing.path, name);
-            onChanged();
+            if (arc) return void (await editArchive("folder", [name], arc.inner));
+            const made = await api.createFolder(loc, name);
+            setSelected(new Set([made]));
+            changed();
           }}
         />
       )}
-      {dialog?.kind === "new-file" && listing && (
+      {dialog?.kind === "new-file" && (
         <PromptDialog
           title="New empty file"
           label="Name"
@@ -541,8 +896,9 @@ export function Pane({
           confirm="Create"
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
-            await api.createFile(listing.path, name);
-            onChanged();
+            const made = await api.createFile(loc, name);
+            setSelected(new Set([made]));
+            changed();
           }}
         />
       )}
@@ -554,9 +910,55 @@ export function Pane({
           confirm="Rename"
           onClose={() => setDialog(null)}
           onSubmit={async (name) => {
+            const a = parseArchive(dialog.entry.path);
+            if (a) return void (await editArchive("rename", [a.inner], name));
             const to = await api.rename(dialog.entry.path, name);
             setSelected(new Set([to]));
-            onChanged();
+            changed();
+          }}
+        />
+      )}
+      {dialog?.kind === "group" && (
+        <PromptDialog
+          title={`Put ${dialog.paths.length === 1 ? "1 item" : `${dialog.paths.length} items`} in a new folder`}
+          label="Name of the folder"
+          initial="New folder"
+          confirm="Create"
+          onClose={() => setDialog(null)}
+          onSubmit={async (name) => {
+            const made = await files.group(dialog.paths, name);
+            setSelected(new Set([made]));
+            changed();
+          }}
+        />
+      )}
+      {dialog?.kind === "password" && (
+        <PromptDialog
+          secret
+          title={`Password for “${baseName(dialog.file)}”`}
+          label="Password"
+          confirm="Open"
+          onClose={() => setDialog((d) => (d === dialog ? null : d))}
+          onSubmit={async (pw) => {
+            passwords.set(dialog.file, pw);
+            if ((await files.archiveList(dialog.file, pw)).password === "wrong") {
+              passwords.delete(dialog.file);
+              throw new Error("That is not the password.");
+            }
+            dialog.then();
+          }}
+        />
+      )}
+      {dialog?.kind === "delete" && (
+        <ConfirmDialog
+          danger
+          title={arc ? "Delete from the archive?" : "Delete for good?"}
+          body={`${dialog.paths.length === 1 ? `“${baseName(dialog.paths[0])}”` : `${dialog.paths.length} items`} will be gone. This can’t be undone${arc ? "" : ", and nothing goes to the Trash"}.`}
+          confirm="Delete"
+          onClose={() => setDialog(null)}
+          onConfirm={() => {
+            setSelected(NONE);
+            (arc ? editArchive("delete", dialog.paths.map((p) => parseArchive(p)!.inner), "") : files.remove(dialog.paths)).catch(warn);
           }}
         />
       )}
@@ -565,40 +967,29 @@ export function Pane({
           paths={dialog.paths}
           onClose={() => setDialog(null)}
           onDone={(n) => {
-            setSelected(new Set());
-            setNotice(`Renamed ${n} item${n === 1 ? "" : "s"}.`);
-            onChanged();
+            setSelected(NONE);
+            toast(`Renamed ${n} item${n === 1 ? "" : "s"}.`);
+            changed();
           }}
         />
       )}
-      {dialog?.kind === "archive" && listing && (
-        <PromptDialog
-          title="Compress"
-          label="Archive name (.zip, .tar.gz or .tar)"
-          initial={`${dialog.paths.length === 1 ? dialog.paths[0].split("/").pop() : "Archive"}.zip`}
-          confirm="Create archive"
-          onClose={() => setDialog(null)}
-          onSubmit={async (name) => {
-            await api.archive(dialog.paths, listing.path, name);
-            setNotice(`Created “${name}”.`);
-            onChanged();
-          }}
-        />
-      )}
+      {dialog?.kind === "archive" && <ArchiveDialog paths={dialog.paths} dest={loc} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "convert" && <ConvertDialog paths={dialog.paths} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "diff" && <DiffDialog a={dialog.a} b={dialog.b} onClose={() => setDialog(null)} />}
     </div>
   );
 }
 
-export function Tool({ label, onClick, disabled, pressed, children }: { label: string; onClick: () => void; disabled?: boolean; pressed?: boolean; children: React.ReactNode }) {
+export function Tool({ label, onClick, disabled, pressed: on, children }: { label: string; onClick: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
   return (
     <button
       type="button"
       title={label}
       aria-label={label}
-      aria-pressed={pressed}
+      aria-pressed={on}
       onClick={onClick}
       disabled={disabled}
-      className={cx("grid size-8 shrink-0 place-items-center rounded-md text-fg-2 hover:bg-hover hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent [&>svg]:size-4", pressed && "bg-hover text-fg")}
+      className={cx("grid size-8 shrink-0 place-items-center rounded-md text-fg-2 hover:bg-hover hover:text-fg disabled:opacity-30 disabled:hover:bg-transparent [&>svg]:size-4", on && "bg-hover text-fg")}
     >
       {children}
     </button>

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, cx } from "./ui";
 
-export function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
+export function Modal({ title, children, onClose, wide }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
@@ -10,7 +10,7 @@ export function Modal({ title, children, onClose }: { title: string; children: R
   }, [onClose]);
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/50" onMouseDown={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-md max-w-full rounded-lg border border-line-strong bg-surface p-5 shadow-2xl shadow-black/50" onMouseDown={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} className={cx(wide ? "w-3xl" : "w-md", "max-h-[90vh] max-w-[94vw] overflow-y-auto rounded-xl border border-line-strong bg-surface p-5 shadow-2xl shadow-black/50")} onMouseDown={(e) => e.stopPropagation()}>
         <h2 className="mb-2 text-title font-semibold">{title}</h2>
         {children}
       </div>
@@ -40,7 +40,7 @@ export function ConfirmDialog({
     <Modal title={title} onClose={onClose}>
       <div className="mb-5 text-fg-2">{body}</div>
       <div className="flex justify-end gap-2">
-        <button ref={ref} type="button" onClick={onClose} className="h-8 rounded-md border border-line-strong bg-raised px-3 font-medium hover:bg-hover">
+        <button ref={ref} type="button" onClick={onClose} className="h-8 rounded-md border border-line-strong bg-linear-to-b from-fg/9 to-fg/4 px-3 font-medium hover:from-fg/14 hover:to-fg/8">
           Cancel
         </button>
         <button

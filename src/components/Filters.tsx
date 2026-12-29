@@ -29,7 +29,7 @@ export function SearchField({ value, onChange, placeholder, hotkey = true, size 
     return () => window.removeEventListener("keydown", onKey);
   }, [hotkey]);
   return (
-    <label className={cx("group flex items-center gap-2 rounded-md border border-line-strong bg-surface px-2.5 hover:bg-raised focus-within:border-accent focus-within:bg-surface", size === "sm" ? "h-7" : "h-8", className ?? "w-72")}>
+    <label className={cx("group flex items-center gap-2 rounded-full border border-line-strong bg-surface px-3 hover:bg-raised focus-within:border-accent focus-within:bg-surface", size === "sm" ? "h-7" : "h-8", className ?? "w-72")}>
       <Search className="size-3.5 shrink-0 text-fg-3" />
       <input
         ref={input}
@@ -83,11 +83,11 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
     (e.currentTarget.children[i] as HTMLElement).focus();
   };
   return (
-    <div className="flex h-8 items-center rounded-md border border-line-strong bg-surface p-0.5" role="radiogroup" aria-label={label} onKeyDown={move}>
+    <div className="flex h-8 items-center rounded-full border border-line-strong bg-surface p-0.5" role="radiogroup" aria-label={label} onKeyDown={move}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onChange(o.value)} className={cx("flex h-full items-center gap-1.5 rounded px-2.5 whitespace-nowrap", on ? "bg-hover font-medium text-fg" : "text-fg-2 hover:text-fg")}>
+          <button key={o.value} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} onClick={() => onChange(o.value)} className={cx("flex h-full items-center gap-1.5 rounded-full px-3 whitespace-nowrap", on ? "lit font-medium" : "text-fg-2 hover:text-fg")}>
             {o.label}
             {o.count != null && <span className={cx("num text-meta font-normal", o.tone === "bad" && o.count > 0 ? "text-bad" : "text-fg-3")}>{o.count.toLocaleString()}</span>}
           </button>
@@ -100,7 +100,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
 /** A filter that is on or off. Quiet when on, so it never looks like the page's main action. */
 export function FilterChip({ pressed, onChange, children }: { pressed: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={() => onChange(!pressed)} className={cx("inline-flex h-8 items-center gap-1.5 rounded-md border px-3 whitespace-nowrap [&>svg]:size-4", pressed ? "border-accent bg-accent/14 text-fg [&>svg]:text-accent" : "border-line-strong bg-surface text-fg-2 hover:bg-raised hover:text-fg")}>
+    <button type="button" aria-pressed={pressed} onClick={() => onChange(!pressed)} className={cx("inline-flex h-8 items-center gap-1.5 rounded-full border px-3 whitespace-nowrap [&>svg]:size-4", pressed ? "border-accent bg-accent/14 text-fg [&>svg]:text-accent" : "border-line-strong bg-surface text-fg-2 hover:bg-raised hover:text-fg")}>
       {children}
     </button>
   );

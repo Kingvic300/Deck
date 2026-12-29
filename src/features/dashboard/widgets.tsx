@@ -458,9 +458,9 @@ export function VitalsStrip() {
     b ? { label: "Battery", value: b.percent?.toFixed(0) ?? "—", unit: "%", sub: b.status === "Discharging" && b.powerWatts ? `${Math.abs(b.powerWatts).toFixed(1)} W draw` : b.status, meter: b.percent ?? 0, tone: b.percent != null && b.percent <= 15 && b.status === "Discharging" ? "bad" : undefined } : { label: "Uptime", value: duration(m.uptime).split(" ")[0], sub: `${m.processCount} processes` },
   ];
   return (
-    <div className="mb-8 grid grid-cols-2 border-y border-line md:grid-cols-3 2xl:grid-cols-6">
-      {cells.map((c, i) => (
-        <div key={c.label} className={cx("min-w-0 px-5 py-4", i > 0 && "border-l border-line-soft", "max-2xl:[&:nth-child(4)]:border-l-0")}>
+    <div className="mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-line bg-line md:grid-cols-3 2xl:grid-cols-6">
+      {cells.map((c) => (
+        <div key={c.label} className="min-w-0 bg-surface px-4 py-3.5">
           <div className="text-meta text-fg-3">{c.label}</div>
           <div className={cx("mt-1 flex items-baseline gap-1 font-mono", c.tone === "bad" ? "text-bad" : c.tone === "warn" ? "text-warn" : "text-fg")}>
             <span className="num text-readout font-medium tracking-tight">{c.value}</span>

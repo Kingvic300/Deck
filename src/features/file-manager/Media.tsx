@@ -70,12 +70,13 @@ function PageThumb({ path, fallback }: { path: string; fallback: React.ReactNode
 }
 
 /** Grid tile picture: asks for a thumbnail only when the tile scrolls into view. */
-export function Thumbnail({ entry, fallback }: { entry: FileEntry; fallback: React.ReactNode }) {
-  if (entry.kind === "file" && HTML.test(entry.name)) return <PageThumb path={entry.path} fallback={fallback} />;
-  return <MediaThumb entry={entry} fallback={fallback} />;
+export function Thumbnail({ entry, fallback, big }: { entry: FileEntry; fallback: React.ReactNode; big?: boolean }) {
+  if (entry.kind === "file" && HTML.test(entry.name) && !big) return <PageThumb path={entry.path} fallback={fallback} />;
+  return <MediaThumb entry={entry} fallback={fallback} big={big} />;
 }
 
-function MediaThumb({ entry, fallback }: { entry: FileEntry; fallback: React.ReactNode }) {
+/** `big` fills the box it is in (grid and photo views); otherwise a small tile. */
+function MediaThumb({ entry, fallback, big }: { entry: FileEntry; fallback: React.ReactNode; big?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const [src, setSrc] = useState<string | null | undefined>(undefined);
   const kind = mediaKind(entry.name);
@@ -100,8 +101,8 @@ function MediaThumb({ entry, fallback }: { entry: FileEntry; fallback: React.Rea
   }, [entry.path, wanted, kind]);
   if (!wanted || src === null) return <>{fallback}</>;
   return (
-    <div ref={ref} className="relative grid h-16 w-full place-items-center overflow-hidden rounded">
-      {src ? <img src={src} alt="" loading="lazy" className="max-h-16 max-w-full rounded object-contain" onError={() => setSrc(null)} /> : <div className="skeleton h-16 w-full rounded" />}
+    <div ref={ref} className={cx("relative grid w-full place-items-center overflow-hidden rounded", big ? "h-full" : "h-16")}>
+      {src ? <img src={src} alt="" loading="lazy" className={cx("rounded", big ? "size-full object-cover" : "max-h-16 max-w-full object-contain")} onError={() => setSrc(null)} /> : <div className={cx("skeleton w-full rounded", big ? "h-full" : "h-16")} />}
       {kind === "video" && src && (
         <span className="absolute grid size-6 place-items-center rounded-full bg-black/60 text-white">
           <Play className="size-3 fill-current" />

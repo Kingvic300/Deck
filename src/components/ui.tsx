@@ -7,21 +7,20 @@ export function cx(...c: (string | false | null | undefined)[]) {
   return c.filter(Boolean).join(" ");
 }
 
-/**
- * A group: the title sits above, the box holds only the content (like a settings list), so
- * pages read as sections rather than a wall of identical cards with header bars.
- */
+/** A group: one rounded card, with a bar for its title and actions when it has any. */
 export function Panel({ title, meta, actions, children, className }: { title?: ReactNode; meta?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={className}>
-      {(title || actions) && (
-        <header className="mb-2 flex min-h-7 items-baseline gap-2 px-0.5">
-          {title && <h2 className="text-title font-semibold tracking-tight">{title}</h2>}
-          {meta && <span className="truncate text-meta text-fg-3">{meta}</span>}
-          <div className="ml-auto flex items-center gap-1 self-center text-fg-3">{actions}</div>
-        </header>
-      )}
-      <div className="rounded-lg border border-line bg-surface px-4 py-3">{children}</div>
+      <div className="rounded-lg border border-line bg-surface">
+        {(title || actions) && (
+          <header className="flex min-h-11 items-center gap-2.5 border-b border-line py-1.5 pr-2 pl-4">
+            {title && <h2 className="shrink-0 font-semibold">{title}</h2>}
+            {meta && <span className="min-w-0 truncate text-meta text-fg-3">{meta}</span>}
+            <div className="ml-auto flex shrink-0 items-center gap-1 text-fg-3">{actions}</div>
+          </header>
+        )}
+        <div className="px-4 py-3">{children}</div>
+      </div>
     </section>
   );
 }
@@ -39,12 +38,13 @@ export function Readout({ value, unit, label, tone }: { value: ReactNode; unit?:
   );
 }
 
+/** The bar at the top of a page's card. It reaches the card's edges, past the page's padding. */
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-6 flex items-end gap-4">
+    <div className="-mx-6 -mt-5 mb-5 flex min-h-16 items-center gap-4 border-b border-line px-6 py-3">
       <div className="min-w-0">
-        <h1 className="text-page font-semibold tracking-tight">{title}</h1>
-        {subtitle && <p className="mt-1 max-w-3xl text-fg-2">{subtitle}</p>}
+        <h1 className="text-title font-semibold">{title}</h1>
+        {subtitle && <p className="max-w-3xl text-meta text-fg-2">{subtitle}</p>}
       </div>
       <div className="ml-auto flex shrink-0 items-center gap-2">{actions}</div>
     </div>
@@ -141,7 +141,6 @@ export function Skeleton({ variant = "rows", count, label, showLabel }: { varian
       <div className="grid gap-3 lg:grid-cols-2">
         {Array.from({ length: n }, (_, i) => (
           <div key={i} className="space-y-3">
-            <Bone className="h-4 w-28" />
             <div className="space-y-3 rounded-lg border border-line bg-surface p-4">
             {Array.from({ length: 4 }, (_, j) => (
               <div key={j} className="flex gap-4">
@@ -218,7 +217,7 @@ export function Button({ children, onClick, variant = "default", type = "button"
       className={cx(
         "inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-body font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:size-4",
         variant === "primary" && "bg-accent text-on-accent hover:brightness-110",
-        variant === "default" && "border border-line bg-raised hover:border-line-strong hover:bg-hover",
+        variant === "default" && "border border-line-strong bg-linear-to-b from-fg/9 to-fg/4 hover:from-fg/14 hover:to-fg/8",
         variant === "ghost" && "text-fg-2 hover:bg-hover hover:text-fg",
         className,
       )}

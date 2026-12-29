@@ -18,6 +18,7 @@ export function BatchRename({ paths, onClose, onDone }: { paths: string[]; onClo
   const [find, setFind] = useState("");
   const [replace, setReplace] = useState("");
   const [caseSensitive, setCaseSensitive] = useState(false);
+  const [regex, setRegex] = useState(false);
   const [prefix, setPrefix] = useState("");
   const [suffix, setSuffix] = useState("");
   const [base, setBase] = useState("File");
@@ -28,21 +29,30 @@ export function BatchRename({ paths, onClose, onDone }: { paths: string[]; onClo
   const [error, setError] = useState<string | null>(null);
 
   const names = useMemo(() => paths.map((p) => p.split("/").pop() ?? p), [paths]);
+  // Typed by hand, so it can be half finished.
+  const pattern = useMemo(() => {
+    if (!find) return null;
+    try {
+      return new RegExp(regex ? find : find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), caseSensitive ? "gu" : "giu");
+    } catch {
+      return "bad" as const;
+    }
+  }, [find, regex, caseSensitive]);
   const digits = String(start + paths.length - 1).length;
   const preview = useMemo(
     () =>
       names.map((n, i) => {
         const [stem, ext] = keepExt ? splitExt(n) : [n, ""];
         let out = stem;
-        if (mode === "replace" && find) {
-          const re = new RegExp(find.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), caseSensitive ? "g" : "gi");
-          out = stem.replace(re, replace);
+        if (mode === "replace" && pattern && pattern !== "bad") {
+          // Without patterns a "$" in the new text is only a "$".
+          out = regex ? stem.replace(pattern, replace) : stem.replace(pattern, () => replace);
         } else if (mode === "add") out = `${prefix}${stem}${suffix}`;
         else if (mode === "number") out = `${base}${base ? " " : ""}${String(start + i).padStart(Math.max(2, digits), "0")}`;
         else if (mode === "case") out = caseMode === "lower" ? stem.toLowerCase() : caseMode === "upper" ? stem.toUpperCase() : stem.toLowerCase().replace(/(^|[\s_-])(\p{L})/gu, (_, a, b) => a + b.toUpperCase());
         return out + ext;
       }),
-    [names, mode, find, replace, caseSensitive, prefix, suffix, base, start, caseMode, keepExt, digits],
+    [names, mode, pattern, regex, replace, prefix, suffix, base, start, caseMode, keepExt, digits],
   );
   const changed = preview.filter((p, i) => p !== names[i]).length;
   const dupes = new Set(preview.filter((p, i) => preview.indexOf(p) !== i));
@@ -73,6 +83,9 @@ export function BatchRename({ paths, onClose, onDone }: { paths: string[]; onClo
             <input value={replace} onChange={(e) => setReplace(e.target.value)} placeholder="Replace with" className={field} spellCheck={false} />
             <label className="col-span-2 flex items-center gap-2 text-meta text-fg-2">
               <input type="checkbox" checked={caseSensitive} onChange={(e) => setCaseSensitive(e.target.checked)} /> Match case
+            </label>
+            <label className="col-span-2 flex items-center gap-2 text-meta text-fg-2">
+              <input type="checkbox" checked={regex} onChange={(e) => setRegex(e.target.checked)} /> Regular expression; $1 is the first group
             </label>
           </div>
         )}
@@ -110,7 +123,7 @@ export function BatchRename({ paths, onClose, onDone }: { paths: string[]; onClo
         </div>
       </div>
       <p className="mt-1.5 min-h-4 text-meta text-bad" role="alert">
-        {error ?? (dupes.size ? "Some files would get the same name." : bad ? "Every file needs a name without /." : null)}
+        {error ?? (mode === "replace" && pattern === "bad" ? "This regular expression is not complete." : dupes.size ? "Some files would get the same name." : bad ? "Every file needs a name without /." : null)}
       </p>
       <div className="mt-3 flex items-center justify-end gap-2">
         <span className="mr-auto text-meta text-fg-3">{changed} of {paths.length} change</span>

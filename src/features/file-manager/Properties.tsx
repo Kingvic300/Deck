@@ -1,10 +1,14 @@
 import { useEffect, useState } from "react";
 import { Calculator, X } from "lucide-react";
 import { api, errorMessage } from "../../services/api";
+import { files } from "../../services/files";
 import type { DirSize, FileEntry, FileProperties } from "../../types/system";
 import { bytes, fmtDate } from "../../utils/format";
 import { Button } from "../../components/ui";
 import { typeLabel } from "./icons";
+import { mediaKind } from "./Media";
+import { capital, TAG_COLOR, TAGS } from "./locations";
+import { toggleTag, useTags } from "./store";
 import { Viewer } from "../viewer/Viewer";
 import { openInViewer } from "./tabs";
 
@@ -16,6 +20,8 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
   const [size, setSize] = useState<DirSize | "loading" | null>(null);
   const [sums, setSums] = useState<Partial<Record<Algo, string>>>({});
   const [error, setError] = useState<string | null>(null);
+  const [picture, setPicture] = useState<Awaited<ReturnType<typeof files.pictureInfo>>>(null);
+  const tags = useTags();
 
   useEffect(() => {
     if (!target) return;
@@ -23,6 +29,8 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
     setError(null);
     setSize(null);
     setSums({});
+    setPicture(null);
+    if (mediaKind(target) === "image") files.pictureInfo(target).then((i) => alive && setPicture(i), () => {});
     api
       .properties(target)
       .then((p) => {
@@ -40,6 +48,8 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
     ? [
         ["Type", typeLabel(props.entry)],
         ["Size", isDir ? (props.children != null ? `${props.children} items inside` : "No access") : `${bytes(props.entry.size)} (${props.entry.size.toLocaleString()} bytes)`],
+        ["Dimensions", picture && `${picture.width} × ${picture.height}`],
+        ["Bit depth", picture && picture.bits],
         ["Link target", props.linkTarget],
         ["Modified", fmtDate(props.entry.modified)],
         ["Accessed", fmtDate(props.accessed)],
@@ -62,7 +72,7 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
   };
 
   return (
-    <aside className="w-80 shrink-0 overflow-y-auto border-l border-line p-4" aria-label="Properties">
+    <aside className="w-80 shrink-0 overflow-y-auto border-l border-line p-4 @max-3xl:hidden" aria-label="Preview">
       <div className="mb-3 flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h2 className="truncate font-semibold" title={props?.entry.name}>
@@ -70,7 +80,7 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
           </h2>
           <p className="selectable font-mono text-meta break-all text-fg-3">{props?.entry.path}</p>
         </div>
-        <button type="button" aria-label="Close properties" onClick={onClose} className="text-fg-3 hover:text-fg">
+        <button type="button" aria-label="Close preview" onClick={onClose} className="text-fg-3 hover:text-fg">
           <X className="size-4" />
         </button>
       </div>
@@ -85,6 +95,15 @@ export function PropertiesPanel({ entry, folder, onClose }: { entry: FileEntry |
               Open in a tab
             </button>
           </p>
+        </div>
+      )}
+
+      {target && (
+        <div className="mb-4 flex gap-1.5" role="group" aria-label="Tags">
+          {TAGS.map((t) => {
+            const on = !!tags[target]?.includes(t);
+            return <button key={t} type="button" aria-pressed={on} aria-label={capital(t)} title={`${capital(t)} tag`} onClick={() => toggleTag([target], t).catch((e) => setError(errorMessage(e)))} className="size-5 rounded-full border-2" style={{ borderColor: TAG_COLOR[t], background: on ? TAG_COLOR[t] : "transparent" }} />;
+          })}
         </div>
       )}
 

@@ -344,7 +344,14 @@ pub async fn image_eject(app: AppHandle, device: String) -> AppResult<()> {
 #[tauri::command]
 pub async fn fs_batch_rename(app: AppHandle, items: Vec<(String, String)>) -> AppResult<usize> {
     let target = format!("{} files", items.len());
+    let renames: Vec<_> = items.iter().map(|(p, n)| (PathBuf::from(p), PathBuf::from(p).with_file_name(n.trim()))).filter(|(f, t)| f != t).collect();
     let r = blocking(move || batch_rename(&items)).await;
+    // Undo goes one by one and never replaces, so names that swapped or shifted are not offered.
+    let olds: HashSet<&PathBuf> = renames.iter().map(|(f, _)| f).collect();
+    if r.is_ok() && !renames.iter().any(|(_, t)| olds.contains(t)) {
+        let steps = renames.into_iter().map(|(from, to)| crate::files::undo::Step::Moved { from, to }).collect();
+        crate::files::undo::push(&app, format!("Rename {target}"), steps);
+    }
     record_in(&app, "files", "batch rename", &target, &r);
     r
 }

@@ -90,23 +90,23 @@ export function Sidebar({ section, route }: { section: string; route: string }) 
         onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setHover(false)}
         onKeyDown={(e) => e.key === "Escape" && setHover(false)}
         className={cx(
-          "absolute inset-y-0 left-0 z-40 flex flex-col overflow-hidden border-r border-line bg-chrome transition-[width,box-shadow] duration-200 ease-out",
+          "absolute inset-y-0 left-0 z-40 flex flex-col overflow-hidden transition-[width,box-shadow] duration-200 ease-out",
           open ? "w-60" : "w-14",
-          open && !pinned && "shadow-2xl shadow-black/40",
+          open && !pinned && "window border-r border-line-strong shadow-2xl shadow-black/40",
         )}
       >
-        <div className="flex h-12 shrink-0 items-center border-b border-line px-[18px]">
+        <div className="flex h-13 shrink-0 items-center px-[18px]">
           <a href="#/dashboard" className="flex items-center gap-3" aria-label="Deck home" title="Deck">
             <img src="/favicon.svg" alt="" className="size-5 shrink-0" />
             <Label open={open} className="text-title font-semibold tracking-tight">Deck</Label>
           </a>
         </div>
-        <div ref={list} className="flex flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-2 pt-5 pb-3">
+        <div ref={list} className="flex flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto px-2 pt-1 pb-3">
           {TAB_SECTIONS.map((s) => (
             <Group key={s} section={s} modules={modulesOf(s)} current={s === section} open={open} route={route} />
           ))}
         </div>
-        <div className="flex shrink-0 flex-col gap-1 border-t border-line-soft px-2 py-3">
+        <div className="flex shrink-0 flex-col gap-1 mx-2 border-t border-line py-2">
           <Group section="Settings" modules={modulesOf("Settings")} current={section === "Settings"} open={open} route={route} />
           <button
             type="button"
@@ -116,7 +116,7 @@ export function Sidebar({ section, route }: { section: string; route: string }) 
             }}
             title={pinned ? "Unpin: show icons, open on hover (Ctrl B)" : "Keep the sidebar open (Ctrl B)"}
             aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
-            className="flex h-9 w-full items-center gap-3 rounded-md px-3 text-fg-3 hover:bg-hover hover:text-fg"
+            className="flex h-9 w-full items-center gap-3 rounded-lg px-3 text-fg-3 hover:bg-hover hover:text-fg"
           >
             {pinned ? <PinOff className="size-4 shrink-0" /> : <Pin className="size-4 shrink-0" />}
             <Label open={open}>{pinned ? "Unpin sidebar" : "Pin sidebar"}</Label>
@@ -148,14 +148,13 @@ function Group({ section, modules, current, open, route }: { section: string; mo
         onMouseEnter={() => preloadModule(target)}
         aria-expanded={current && open}
         title={open ? undefined : section}
-        className={cx("relative flex h-9 w-full items-center gap-3 rounded-md px-3 text-left", current ? "bg-accent/10 font-medium text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
+        className={cx("relative flex h-9 w-full items-center gap-3 rounded-lg px-3 text-left", current && (!open || modules.length < 2) ? "lit" : current ? "font-medium text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
       >
-        {current && !open && <span className="absolute top-2 bottom-2 -left-2 w-0.5 rounded-full bg-accent" />}
-        <Icon className={cx("size-4 shrink-0", current ? "text-accent" : "text-fg-3")} />
+        <Icon className="size-4 shrink-0 text-accent" />
         <Label open={open} className="flex-1">{section}</Label>
       </button>
       {current && open && modules.length > 1 && (
-        <ul className="relative mt-1 mb-2 ml-5 flex flex-col gap-0.5 border-l border-line-soft pl-2">
+        <ul className="relative mt-0.5 mb-2 flex flex-col gap-0.5 pl-7">
           {modules.map((m) => (
             <li key={m.id}>
               <ModuleLink m={m} active={m.id === route} />
@@ -175,9 +174,8 @@ function ModuleLink({ m, active }: { m: Mod; active: boolean }) {
       title={m.summary}
       onMouseEnter={() => preloadModule(m.id)}
       onFocus={() => preloadModule(m.id)}
-      className={cx("relative flex h-8 items-center rounded-md px-2 whitespace-nowrap", active ? "bg-accent/12 text-fg" : "text-fg-2 hover:bg-hover hover:text-fg")}
+      className={cx("relative flex h-8 items-center rounded-lg px-3 whitespace-nowrap", active ? "lit" : "text-fg-2 hover:bg-hover hover:text-fg")}
     >
-      {active && <span className="absolute top-2 bottom-2 -left-[9px] w-0.5 rounded-full bg-accent" />}
       <span className="truncate">{m.label}</span>
     </a>
   );

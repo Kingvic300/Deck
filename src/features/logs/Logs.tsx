@@ -3,7 +3,7 @@ import { useRouteParams } from "../../hooks/useRoute";
 import { Download, Pause, Play, RefreshCw } from "lucide-react";
 import { api, errorMessage, exportText } from "../../services/api";
 import { usePoll } from "../../hooks/usePoll";
-import { Button, cx, Empty, Notice, Skeleton } from "../../components/ui";
+import { Button, cx, Empty, Notice, Skeleton, PageHeader } from "../../components/ui";
 import { Tabs } from "../../components/Tabs";
 import { NoMatches, SearchField } from "../../components/Filters";
 import { Select } from "../../components/Select";
@@ -24,8 +24,7 @@ export default function Logs() {
   });
   return (
     <div className="flex h-full min-h-0 flex-col px-6 pt-5">
-      <h1 className="mb-1 text-page font-semibold">Logs</h1>
-      <p className="mb-3 text-fg-2">The systemd journal and readable log files. Some entries need the adm or systemd-journal group.</p>
+      <PageHeader title="Logs" subtitle="The systemd journal and readable log files. Some entries need the adm or systemd-journal group." />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "journal", label: "Journal" }, { id: "files", label: "Log files" }]} />
       {tab === "journal" ? <Journal key={seed.n} initialUnit={seed.unit} initialGrep={seed.grep} /> : <Files />}
     </div>

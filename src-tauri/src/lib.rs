@@ -9,6 +9,7 @@ mod downloads;
 mod environment;
 mod error;
 mod exec;
+mod files;
 mod filesystem;
 mod firmware;
 mod fstab;
@@ -89,6 +90,11 @@ pub fn run() {
             app.manage(std::sync::Arc::new(processes::ProcessTable::new()));
             app.manage(std::sync::Arc::new(terminal::Terminals::default()));
             app.manage(std::sync::Arc::new(logs::Follower::default()));
+            app.manage(files::jobs::Jobs::default());
+            app.manage(files::undo::Undo::default());
+            app.manage(files::nearby::Sharing::default());
+            files::rules::spawn(app.handle().clone());
+            files::nearby::resume(app.handle().clone());
             automation::seed_defaults(&app.state::<Db>());
             automation::spawn(app.handle().clone());
             app.manage(std::sync::Arc::new(utilities::Recorder::default()));
@@ -158,6 +164,41 @@ pub fn run() {
             commands::fs_inspect,
             commands::fs_data_url,
             commands::save_text,
+            files::jobs::files_jobs,
+            files::jobs::files_job_control,
+            files::jobs::files_job_answer,
+            files::jobs::files_transfer,
+            files::jobs::files_duplicate,
+            files::jobs::files_delete,
+            files::undo::files_undo,
+            files::undo::files_undo_state,
+            files::archives::files_archive_list,
+            files::archives::files_archive_extract,
+            files::archives::files_archive_create,
+            files::archives::files_archive_edit,
+            files::archives::files_archive_peek,
+            files::convert::files_convert_targets,
+            files::convert::files_convert,
+            files::tags::files_tags,
+            files::tags::files_tag,
+            files::tags::files_tagged,
+            files::git::files_git,
+            files::rules::files_rules,
+            files::rules::files_rule_save,
+            files::rules::files_rule_delete,
+            files::rules::files_rule_preview,
+            files::rules::files_rule_run,
+            files::nearby::nearby_state,
+            files::nearby::nearby_enable,
+            files::nearby::nearby_do,
+            files::misc::files_clip_set,
+            files::misc::files_clip_get,
+            files::misc::files_clip_paste,
+            files::misc::files_link,
+            files::misc::files_group,
+            files::misc::files_picture_info,
+            files::misc::files_compare,
+            files::misc::files_diff,
             processes::proc_list,
             processes::proc_details,
             processes::proc_signal,

@@ -1,4 +1,4 @@
-import { Skeleton } from "../components/ui";
+import { cx, Skeleton } from "../components/ui";
 import { Component, Suspense, useEffect, type ErrorInfo, type ReactNode } from "react";
 import { rememberRoute, Sidebar } from "../components/Sidebar";
 import { TopBar } from "../components/TopBar";
@@ -13,6 +13,7 @@ import { UpdateBanner } from "../services/updater";
 import { useSettings } from "../stores/settings";
 import { api, isTauri } from "../services/api";
 import { openInViewer } from "../features/file-manager/tabs";
+import { NearbyQuestions } from "../features/file-manager/Nearby";
 
 /** A crash in one module must not take down the whole app. */
 class ModuleBoundary extends Component<{ children: ReactNode; id: string }, { error: Error | null }> {
@@ -79,13 +80,14 @@ export function Shell() {
   }, []);
 
   return (
-    <div className="flex h-full">
+    <div className="window flex h-full">
       <Sidebar section={mod.section} route={route} />
       <div className="flex min-w-0 flex-1 flex-col">
         <UpdateBanner />
         <TopBar section={mod.section} route={route} />
         <div className="flex min-w-0 min-h-0 flex-1 flex-col">
-          <main className={mod.layout === "full" ? "min-h-0 flex-1" : "flex-1 overflow-y-auto"}>
+          {/* Every page sits in one rounded card; the file manager brings its own. */}
+          <main className={cx("min-h-0 flex-1", mod.id !== "files" && "mr-2 mb-2 ml-1 rounded-xl border border-line bg-bg", mod.id !== "files" && (mod.layout === "full" ? "overflow-hidden" : "overflow-y-auto"))}>
             {mod.layout === "full" ? (
               <ModuleBoundary id={route}>
                 <Suspense key={route} fallback={<div className="p-6"><Skeleton variant="page" /></div>}>
@@ -93,7 +95,7 @@ export function Shell() {
                 </Suspense>
               </ModuleBoundary>
             ) : (
-              <div key={route} className="px-8 pt-7 pb-10">
+              <div key={route} className="px-6 pt-5 pb-8">
                 <ModuleBoundary id={route}>
                   <Suspense fallback={<Skeleton variant="page" />}>
                     <PageEnter>{off ? <ModuleOff label={mod.label} onEnable={() => set("disabledModules", settings.disabledModules.filter((x) => x !== mod.id))} /> : Page ? <Page /> : <Planned module={mod} />}</PageEnter>
@@ -105,6 +107,7 @@ export function Shell() {
         </div>
       </div>
       {palette.open && <CommandPalette onClose={palette.close} />}
+      {isTauri && <NearbyQuestions />}
       <Toaster />
     </div>
   );

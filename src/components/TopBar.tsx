@@ -1,7 +1,7 @@
-// Top bar: one tab per section, search and settings. The left sidebar then lists only the
-// modules of the active section, so neither bar has to carry all 40+ modules at once.
+// Top bar: where you are and the search in one pill, then vitals, power mode and notifications.
+// The file manager puts its tabs where the pill is.
 import { useEffect, useState } from "react";
-import { Bell, ChevronRight, Search } from "lucide-react";
+import { Bell, ChevronRight, Home, Search } from "lucide-react";
 import { useMetrics } from "../stores/metrics";
 import { bytes, ratio } from "../utils/format";
 import { api, isTauri } from "../services/api";
@@ -51,54 +51,64 @@ function Vitals() {
     );
   };
   return (
-    <div className="flex shrink-0 items-center">
+    <div className="flex shrink-0 items-center max-md:hidden">
       {item("CPU", m.cpu.usage, `${m.cpu.usage.toFixed(0)}%`, `CPU ${m.cpu.usage.toFixed(0)}% · load ${m.cpu.load[0].toFixed(2)}`)}
       {item("RAM", mem, `${mem.toFixed(0)}%`, `Memory ${bytes(m.memory.used)} of ${bytes(m.memory.total)}`)}
     </div>
   );
 }
 
-/** Top bar: where you are, then vitals, power mode, search and notifications. */
+/** Where the file manager's tabs go. */
+export const TAB_SLOT = "deck-tab-slot";
+
 export function TopBar({ section, route }: { section: string; route: string }) {
   const unread = useUnread();
   const mod = MODULES.find((m) => m.id === route);
-  const siblings = MODULES.filter((m) => m.section === section);
+  const step = "flex h-7 shrink-0 items-center rounded-full px-2.5 text-fg-2 hover:bg-hover hover:text-fg";
+  const files = route === "files";
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-line bg-chrome pr-3 pl-6">
-      <nav aria-label="Breadcrumb" className="flex min-w-0 flex-1 items-center gap-1.5">
-        {siblings.length > 1 ? (
-          <button type="button" onClick={() => goToSection(section)} className="shrink-0 text-fg-3 hover:text-fg-2">
-            {section}
+    <header className="flex h-13 shrink-0 items-center gap-1 pr-3 pl-2">
+      {files ? (
+        <div id={TAB_SLOT} data-files className="flex h-full min-w-0 flex-1 items-end" />
+      ) : (
+        <div className="flex h-9 min-w-0 flex-1 items-center rounded-full border border-line-strong bg-bg/60 px-1">
+          <nav aria-label="Breadcrumb" className="flex min-w-0 items-center">
+            <a href="#/dashboard" aria-label="Dashboard" title="Dashboard" className={cx(step, "px-2")}>
+              <Home className="size-4" />
+            </a>
+            <ChevronRight className="size-3.5 shrink-0 text-fg-3" />
+            <button type="button" onClick={() => goToSection(section)} className={step}>
+              {section}
+            </button>
+            <ChevronRight className="size-3.5 shrink-0 text-fg-3" />
+            <span className="truncate px-2.5 font-semibold" title={mod?.summary} aria-current="page">
+              {mod?.label}
+            </span>
+          </nav>
+          <button type="button" onClick={openPalette} title="Search (Ctrl Space)" className="group ml-auto flex h-full min-w-0 flex-1 items-center justify-end gap-2 pr-2 pl-4 text-fg-3 hover:text-fg">
+            <span className="truncate max-lg:hidden">Search Deck</span>
+            <span className="flex gap-1 max-lg:hidden">
+              <Kbd>Ctrl</Kbd>
+              <Kbd>Space</Kbd>
+            </span>
+            <Search className="size-4 shrink-0" aria-label="Search" />
           </button>
-        ) : (
-          <span className="shrink-0 text-fg-3">{section}</span>
-        )}
-        <ChevronRight className="size-3.5 shrink-0 text-fg-3" />
-        <span className="truncate font-medium text-fg" title={mod?.summary}>
-          {mod?.label}
-        </span>
-      </nav>
+        </div>
+      )}
+      <span className="w-2 shrink-0" />
       <Vitals />
       <PowerMode />
-      <button
-        type="button"
-        onClick={openPalette}
-        title="Search (Ctrl Space)"
-        className="ml-2 flex h-8 w-64 shrink-0 max-xl:w-auto items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-fg-3 hover:border-line-strong hover:text-fg-2"
-      >
-        <Search className="size-3.5" />
-        Search Deck
-        <span className="ml-auto flex gap-1 max-xl:hidden">
-          <Kbd>Ctrl</Kbd>
-          <Kbd>Space</Kbd>
-        </span>
-      </button>
+      {files && (
+        <button type="button" onClick={openPalette} title="Search Deck (Ctrl Space)" aria-label="Search Deck" className="ml-1 grid size-8 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-hover hover:text-fg">
+          <Search className="size-4" />
+        </button>
+      )}
       <button
         type="button"
         onClick={() => navigate("settings-notifications")}
         title={unread ? `${unread} unread notifications` : "Notifications"}
         aria-label={unread ? `${unread} unread notifications` : "Notifications"}
-        className="relative ml-1 grid size-8 shrink-0 place-items-center rounded-md text-fg-3 hover:bg-hover hover:text-fg"
+        className="relative ml-1 grid size-8 shrink-0 place-items-center rounded-full text-fg-2 hover:bg-hover hover:text-fg"
       >
         <Bell className="size-4" />
         {unread > 0 && <span className="num absolute -top-0.5 -right-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-accent px-1 text-meta leading-none font-semibold text-on-accent">{unread > 9 ? "9+" : unread}</span>}

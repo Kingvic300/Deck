@@ -73,8 +73,12 @@ export default function TerminalPage() {
     const files = chosen == null ? [] : Array.isArray(chosen) ? chosen : [chosen];
     if (files.length) openSandbox(false, files);
   };
+  const opened = useRef(false);
   // From the File Manager: #/terminal?sandbox=<path>[newline<path>…]
+  // or #/terminal?cwd=<folder> for a tab that starts there.
   useRouteParams((p) => {
+    if (p.cwd || p.sandbox) opened.current = true;
+    if (p.cwd) newTab({ ...opts, cwd: p.cwd }).catch((e) => setError(errorMessage(e)));
     if (p.sandbox) openSandbox(p.net === "1", p.sandbox.split("\n").filter(Boolean));
   });
   const opts = { shell: settings.terminalShell || null, cwd: null, fontSize: settings.terminalFontSize, theme: settings.terminalTheme };
@@ -89,7 +93,7 @@ export default function TerminalPage() {
       const match = want ? list.find((x) => norm(x) === norm(want)) : undefined;
       if (match && match !== settings.terminalShell) set("terminalShell", match).catch(() => {});
     });
-    ensureTab(opts).catch((e) => setError(errorMessage(e)));
+    if (!opened.current) ensureTab(opts).catch((e) => setError(errorMessage(e)));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => applyOptions(settings.terminalFontSize, settings.terminalTheme), [settings.terminalFontSize, settings.terminalTheme]);
@@ -262,8 +266,8 @@ export default function TerminalPage() {
         ))}
       </div>
       <div className="flex h-6 shrink-0 items-center gap-3 border-t border-line px-3 text-meta text-fg-3">
-        <span>{focused?.sandbox ? "sandbox" : focused ? home(focused.cwd) : ""}</span>
-        <span className="ml-auto">Ctrl Shift C / V copy and paste · Ctrl Shift D split · Ctrl Shift T new tab · Ctrl Shift S sandbox</span>
+        <span className="min-w-0 truncate">{focused?.sandbox ? "sandbox" : focused ? home(focused.cwd) : ""}</span>
+        <span className="ml-auto shrink-0 whitespace-nowrap max-lg:hidden">Ctrl Shift C / V copy and paste · Ctrl Shift D split · Ctrl Shift T new tab · Ctrl Shift S sandbox</span>
       </div>
     </div>
   );

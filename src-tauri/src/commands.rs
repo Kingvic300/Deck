@@ -1,5 +1,6 @@
 //! Tauri commands. Each command is narrow, validates its input and never runs a shell.
 
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::Value;
@@ -7,6 +8,7 @@ use tauri::{AppHandle, Manager, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::database::{Db, Operation};
+use crate::files::undo::{self, Step};
 use crate::filesystem::{self, tools, trash, Listing, Place, Properties};
 use crate::environment::{self, Environment};
 use crate::error::{AppError, AppResult};
@@ -28,7 +30,24 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("terminalFontSize", |v| v.as_u64().is_some_and(|n| (9..=28).contains(&n))),
     ("terminalTheme", |v| matches!(v.as_str(), Some("deck" | "light" | "solarized" | "contrast"))),
     ("terminalShell", |v| v.as_str().is_some_and(|s| s.starts_with('/') && s.len() < 200)),
-    ("filesView", |v| matches!(v.as_str(), Some("list" | "grid"))),
+    // "list" is the details view: the name it had when there were two views.
+    ("filesView", |v| v.as_str().is_some_and(is_view)),
+    ("filesFolderViews", |v| v.as_object().is_some_and(|o| o.len() <= 500 && o.iter().all(|(k, v)| k.len() <= 4096 && v.as_str().is_some_and(is_view)))),
+    ("filesSidebar", Value::is_boolean),
+    ("filesPreview", Value::is_boolean),
+    ("filesPinned", |v| v.as_array().is_some_and(|a| a.len() <= 100 && a.iter().all(|x| x.as_str().is_some_and(|s| s.starts_with('/') && s.len() <= 4096)))),
+    ("filesRestoreTabs", Value::is_boolean),
+    ("filesSession", |v| small_json(v)),
+    ("filesSessions", |v| v.is_object() && small_json(v)),
+    ("filesSort", |v| v.is_array() && small_json(v)),
+    ("filesGroup", |v| matches!(v.as_str(), Some("none" | "type" | "modified" | "size" | "name" | "tag"))),
+    ("filesGit", Value::is_boolean),
+    ("filesFullDates", Value::is_boolean),
+    ("filesSingleClick", Value::is_boolean),
+    ("filesSpeedLimit", |v| v.as_u64().is_some_and(|n| n <= 100_000)),
+    ("colorTheme", |v| v.as_str().is_some_and(|s| s.len() <= 40 && s.chars().all(|c| c.is_ascii_lowercase() || c == '-'))),
+    ("nearbyEnabled", Value::is_boolean),
+    ("nearbyAutoAccept", Value::is_boolean),
     ("downloadAction", |v| matches!(v.as_str(), Some("open" | "notify" | "off"))),
     ("runInBackground", Value::is_boolean),
     ("audioAutoSwitch", Value::is_boolean),
@@ -40,6 +59,14 @@ const SETTINGS: &[(&str, fn(&Value) -> bool)] = &[
     ("setupChecklistDismissed", Value::is_boolean),
     ("dashboardWidgets", |v| v.as_array().is_some_and(|a| a.len() <= 64 && a.iter().all(|x| x.as_str().is_some_and(|s| s.len() <= 64)))),
 ];
+
+fn is_view(s: &str) -> bool {
+    matches!(s, "list" | "grid" | "columns" | "cards" | "compact" | "photos")
+}
+
+fn small_json(v: &Value) -> bool {
+    v.to_string().len() <= 256 * 1024
+}
 
 fn is_hhmm(s: &str) -> bool {
     s.len() == 5 && s.as_bytes()[2] == b':' && s[..2].parse::<u32>().is_ok_and(|h| h < 24) && s[3..].parse::<u32>().is_ok_and(|m| m < 60)
@@ -85,7 +112,7 @@ pub fn settings_set(key: String, value: Value, db: State<Db>, monitor: State<Arc
     }
     db.set_setting(&key, &value)?;
     // Layout tweaks are noise in the history; record only settings that change behavior.
-    if !matches!(key.as_str(), "sidebarCollapsed" | "sidebarRail" | "terminalFontSize" | "terminalTheme" | "terminalShell" | "dashboardWidgets" | "filesShowHidden" | "filesView") {
+    if !matches!(key.as_str(), "sidebarCollapsed" | "sidebarRail" | "terminalFontSize" | "terminalTheme" | "terminalShell" | "dashboardWidgets" | "colorTheme") && !key.starts_with("files") {
         db.log("settings", "change", Some(&key), "ok", Some(&value.to_string()))?;
     }
     match key.as_str() {
@@ -147,6 +174,9 @@ pub async fn fs_properties(path: String) -> AppResult<Properties> {
 #[tauri::command]
 pub async fn fs_create_folder(app: AppHandle, parent: String, name: String) -> AppResult<String> {
     let r = blocking(move || filesystem::create_folder(&parent, &name)).await;
+    if let Ok(p) = &r {
+        undo::push(&app, "New folder", vec![Step::Appeared { path: p.into() }]);
+    }
     record(&app, "create folder", r.as_deref().unwrap_or("?"), &r);
     r
 }
@@ -154,6 +184,9 @@ pub async fn fs_create_folder(app: AppHandle, parent: String, name: String) -> A
 #[tauri::command]
 pub async fn fs_create_file(app: AppHandle, parent: String, name: String) -> AppResult<String> {
     let r = blocking(move || filesystem::create_file(&parent, &name)).await;
+    if let Ok(p) = &r {
+        undo::push(&app, "New file", vec![Step::Appeared { path: p.into() }]);
+    }
     record(&app, "create file", r.as_deref().unwrap_or("?"), &r);
     r
 }
@@ -161,7 +194,13 @@ pub async fn fs_create_file(app: AppHandle, parent: String, name: String) -> App
 #[tauri::command]
 pub async fn fs_rename(app: AppHandle, path: String, new_name: String) -> AppResult<String> {
     let target = format!("{path} -> {new_name}");
+    let from = path.clone();
     let r = blocking(move || filesystem::rename(&path, &new_name)).await;
+    if let Ok(to) = r.as_ref().map(PathBuf::from) {
+        if to != Path::new(&from) {
+            undo::push(&app, "Rename", vec![Step::Moved { from: from.into(), to }]);
+        }
+    }
     record(&app, "rename", &target, &r);
     r
 }
@@ -177,7 +216,12 @@ pub async fn fs_transfer(app: AppHandle, paths: Vec<String>, dest: String, mv: b
 #[tauri::command]
 pub async fn fs_trash(app: AppHandle, paths: Vec<String>) -> AppResult<()> {
     let target = summary(&paths);
-    let r = blocking(move || trash::move_to_trash(&paths)).await;
+    let r = blocking(move || {
+        let list = paths.iter().map(|p| filesystem::checked(p)).collect::<AppResult<Vec<_>>>()?;
+        undo::trash_with_ids(&list)
+    })
+    .await
+    .map(|steps| undo::push(&app, "Move to Trash", steps));
     record(&app, "move to trash", &target, &r);
     r
 }

@@ -71,18 +71,21 @@ function Toast({ t }: { t: ToastItem }) {
     if (!el.current || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return dismissToast(t.id);
     gsap.to(el.current, { autoAlpha: 0, y: 8, height: 0, marginTop: -8, paddingTop: 0, paddingBottom: 0, duration: 0.2, ease: "power2.in", overwrite: true, onComplete: () => dismissToast(t.id) });
   });
+  const closeRef = useRef(close);
+  closeRef.current = close;
   useEffect(() => {
     if (paused) return;
-    const h = window.setTimeout(close, t.ms);
+    // Through a ref: `close` is new on every render, which would start the countdown again.
+    const h = window.setTimeout(() => closeRef.current(), t.ms);
     return () => window.clearTimeout(h);
-  }, [paused, t, close]);
+  }, [paused, t]);
   return (
     <div
       ref={el}
       role="status"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="pointer-events-auto flex min-h-10 max-w-[32rem] items-center gap-3 overflow-hidden rounded-lg border border-line-strong bg-raised py-1.5 pr-1.5 pl-4 shadow-xl"
+      className="pointer-events-auto flex min-h-10 max-w-[32rem] items-center gap-3 overflow-hidden rounded-xl border border-line-strong bg-raised py-1.5 pr-1.5 pl-4 shadow-xl"
     >
       <span className={cx("min-w-0 flex-1", t.tone === "warn" ? "text-warn" : "text-fg")}>{t.text}</span>
       {t.action && (

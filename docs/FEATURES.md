@@ -52,7 +52,18 @@ Intel HD 520 graphics, Docker, 3,840 APT packages, 1 Flatpak and 12 Snaps.
 | Downloads watcher: finished downloads open in a file manager tab, notify, or nothing | Verified | Ignores .part/.crdownload until the download completes |
 | Keep running in the background (autostart hidden, close hides) and "Open with Deck" for common file types | Implemented | Desktop entry declares MIME types without becoming the default |
 | Checksums MD5, SHA-256, SHA-512 | Tested | |
-| Archives: create and extract zip, tar, tar.gz | Tested | Path traversal refused by the zip and tar crates |
+| Archives: browse like a folder, open and drag out files, add, rename and delete inside, passwords, split parts; create ZIP, 7z, tar, tar.gz, tar.zst | Tested | Engine from rustyfiles; RAR is read only |
+| Copy and move as jobs: progress, speed, pause, cancel, speed limit, one question for all taken names | Tested | A replaced item goes to the Trash |
+| Undo and redo for copy, move, rename, create, extract and Trash | Tested | Ctrl Z, Ctrl Y |
+| Views: details, list, grid, cards, columns, photos; kept per folder; groups and several sort keys | Implemented | |
+| Tabs: pin, name, reorder, reopen, restored at start; named sessions | Tested | |
+| Tags in seven colours, with a page for each | Implemented | Kept in Deck's database, not in the files |
+| Folder rules: move, copy, tag or trash by name, size and age | Tested | Shows every file first; automatic runs stay inside home and mounted drives |
+| Convert pictures, sound, video, tables, text and archives | Tested | Sound and video need ffmpeg |
+| Compare two panes, and two text files line by line | Implemented | |
+| Git branch and changes in the file list | Tested | |
+| Network sharing with other Deck or rustyfiles computers, paired by code, encrypted | Implemented | Off until turned on; not yet tried between two machines |
+| Shelf, command palette (F1), jump to folder (Ctrl P) | Implemented | |
 | Folder size | Tested | Cancellable |
 | Trash: list, restore, delete, empty | Tested | Real-trash round trip (`cargo test -- --ignored`) |
 | File Search by name | Tested | Skips /proc, /sys, /dev, /run |

@@ -5,7 +5,7 @@ import { navigate } from "../../hooks/useRoute";
 import { api } from "../../services/api";
 
 /** `file` is set on a file tab; `left` and `right` are then the folder that holds it. */
-export type Tab = { id: number; left: string; right: string; file?: string };
+export type Tab = { id: number; left: string; right: string; file?: string; name?: string; pinned?: boolean };
 export type TabState = { tabs: Tab[]; active: number; dual: boolean };
 
 let saved: TabState | null = null;
@@ -15,6 +15,27 @@ const listeners = new Set<(s: TabState) => void>();
 export const savedTabs = () => saved;
 export const saveTabs = (s: TabState) => void (saved = s);
 export const newTabId = () => nextId++;
+
+/* Sessions: the open tabs as they are kept between runs, or under a name. */
+export type Session = { tabs: Omit<Tab, "id">[]; active: number; dual: boolean };
+export const toSession = (s: TabState): Session => ({ tabs: s.tabs.map(({ id: _, ...t }) => t), active: Math.max(0, s.tabs.findIndex((t) => t.id === s.active)), dual: s.dual });
+/** Reads a stored session; whatever is not a tab is left out. */
+export function fromSession(v: unknown): TabState | null {
+  const s = v as Partial<Session> | null;
+  if (!s || !Array.isArray(s.tabs)) return null;
+  const tabs = s.tabs.filter((t) => t && typeof t.left === "string" && typeof t.right === "string").map((t) => ({ ...t, id: nextId++ }));
+  if (!tabs.length) return null;
+  return { tabs, active: (tabs[Number(s.active) || 0] ?? tabs[0]).id, dual: !!s.dual };
+}
+let restored = false;
+/** The tabs of the last run, once; tabs opened before the file manager was on screen follow. */
+export function restore(session: unknown): TabState | null {
+  if (restored) return saved;
+  restored = true;
+  const old = fromSession(session);
+  if (old) saved = saved ? { ...saved, tabs: [...old.tabs, ...saved.tabs] } : old;
+  return saved;
+}
 /** Tells the file manager, when it is on screen, that something outside it changed the tabs. */
 export function onTabs(cb: (s: TabState) => void) {
   listeners.add(cb);
